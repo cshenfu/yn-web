@@ -345,7 +345,7 @@ const TYPE_OPTIONS = [
   { value: 1,  label: '整站场地平整' },
   { value: 2,  label: '综合楼' },
   { value: 3,  label: '生产楼' },
-  { value: 4,  label: '附属用房（水泵房）' },
+  { value: 4,  label: '附属用房' },
   { value: 5,  label: '危废间' },
   { value: 6,  label: '事故油池' },
   { value: 7,  label: '站内道路' },
