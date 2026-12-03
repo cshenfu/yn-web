@@ -202,10 +202,19 @@ async function requestSnapshot(date) {
       timelineLoaded.value = true
       snapshotData.value = dimensions ?? []
       dataDates.value = new Set(Array.isArray(respDataDates) ? respDataDates : [])
-      if (respDate) {
-        const idx = availableDates.value.indexOf(respDate)
-        if (idx >= 0) currentIndex.value = idx
-        else if (availableDates.value.length) currentIndex.value = 0
+      const responseDateIndex = availableDates.value.indexOf(respDate)
+      if (responseDateIndex >= 0) {
+        currentIndex.value = responseDateIndex
+      } else if (availableDates.value.length) {
+        // 接口未传 date 时可能默认返回当天，但当天不一定属于 dataDates。
+        // 时间轴只允许播放 dataDates 中的日期，因此首帧必须同步请求第一条有效日期，
+        // 不能把默认当天的 dimensions 错当成当前时间轴日期的数据。
+        currentIndex.value = 0
+        const firstAvailableDate = availableDates.value[0]
+        if (firstAvailableDate && firstAvailableDate !== respDate) {
+          await requestSnapshot(firstAvailableDate)
+          return
+        }
       }
       emit('snapshot-change', {
         date: respDate || date || '',
