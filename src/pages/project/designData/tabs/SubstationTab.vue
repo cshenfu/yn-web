@@ -345,7 +345,7 @@ const TYPE_OPTIONS = [
   { value: 1,  label: '整站场地平整' },
   { value: 2,  label: '综合楼' },
   { value: 3,  label: '生产楼' },
-  { value: 4,  label: '附属用房' },
+  { value: 4,  label: '附属用房（水泵房）' },
   { value: 5,  label: '危废间' },
   { value: 6,  label: '事故油池' },
   { value: 7,  label: '站内道路' },
@@ -408,20 +408,42 @@ const loadBldgProcessOptions = async () => {
   }
 }
 
-// ─── 道路施工工序（硬编码，未走接口）────────────────────────────
-const ROAD_PROCESS_CODE_MAP = {
-  土石方: 1, 换填: 2, 垫层: 3,
-  基层: 4, 面层: 5, 挡墙: 6, 边沟: 7,
+// ─── 站内道路施工工序：复用道路工序枚举（designType=1）────────────
+const ROAD_PROCESS_CODE_MAP = ref({})
+const ROAD_PROCESS_CODE_REVERSE_MAP = ref({})
+
+const loadRoadProcessOptions = async () => {
+  try {
+    const res = await api.queryProcessCodeByDesignType(1)
+    const raw = typeof res?.data === 'string'
+      ? JSON.parse(res.data)
+      : (res?.data || {})
+    const allowedNames = new Set(ROAD_PROCESS_OPTIONS.map((item) => item.key))
+    const codeMap = {}
+    const reverseMap = {}
+
+    Object.entries(raw).forEach(([code, label]) => {
+      const numericCode = Number(code)
+      const name = String(label)
+      if (!Number.isFinite(numericCode) || !allowedNames.has(name)) return
+      codeMap[name] = numericCode
+      reverseMap[numericCode] = name
+    })
+
+    ROAD_PROCESS_CODE_MAP.value = codeMap
+    ROAD_PROCESS_CODE_REVERSE_MAP.value = reverseMap
+  } catch (err) {
+    console.error('[SubstationTab] loadRoadProcessOptions error:', err)
+    ElMessage.warning('站内道路施工工序加载失败，请刷新后重试')
+  }
 }
-const ROAD_PROCESS_CODE_REVERSE_MAP = Object.fromEntries(
-  Object.entries(ROAD_PROCESS_CODE_MAP).map(([k, v]) => [v, k])
-)
 
 const ROAD_PROCESS_OPTIONS = [
   { key: '土石方', needThickness: false },
   { key: '换填',   needThickness: false },
   { key: '垫层',   needThickness: true  },
   { key: '基层',   needThickness: true  },
+  { key: '钢筋',   needThickness: false },
   { key: '面层',   needThickness: true  },
   { key: '挡墙',   needThickness: false },
   { key: '边沟',   needThickness: false },
@@ -729,7 +751,7 @@ const getSubstationInfo = async () => {
           if (item.verticalElevationStr?.length) roadParsed.verticalElevationStr = item.verticalElevationStr
 
           roadForm.processes = (item.constructionSequence || []).map((seq) => {
-            const key = seq.step || ROAD_PROCESS_CODE_REVERSE_MAP[seq.roadProcessCode] || ''
+            const key = seq.step || ROAD_PROCESS_CODE_REVERSE_MAP.value[seq.roadProcessCode] || ''
             const opt = ROAD_PROCESS_OPTIONS.find((p) => p.key === key)
             return {
               key,
@@ -843,6 +865,10 @@ const save = async () => {
   }
 
   if (form.checkedTypes.includes(ROAD_TYPE_VALUE)) {
+    if (!Object.keys(ROAD_PROCESS_CODE_MAP.value).length) {
+      ElMessage.error('站内道路施工工序未加载，请刷新后重试')
+      return false
+    }
     const hasCenter = !!roadDtos.centerDto || !!roadParsed.roadCenterLine
     if (!roadForm.roadWidth)             { ElMessage.error('【站内道路】请输入路面宽度');   return false }
     if (!roadForm.baseWidth)             { ElMessage.error('【站内道路】请输入路基宽度');   return false }
@@ -902,7 +928,7 @@ const save = async () => {
 
     const roadConstructionSequence = roadForm.processes.map((p) => ({
       step:            p.key,
-      roadProcessCode: ROAD_PROCESS_CODE_MAP[p.key],
+      roadProcessCode: ROAD_PROCESS_CODE_MAP.value[p.key],
       thickness:       p.needThickness ? (Number(p.thickness) || null) : null,
     }))
 
@@ -964,8 +990,8 @@ const reset = () => {
 }
 
 onMounted(async () => {
-  // 先拉工序，保证 getSubstationInfo 回显工序时 reverse map / options 已就绪
-  await loadBldgProcessOptions()
+  // 先加载建筑与站内道路工序枚举，再回显已有工序，确保名称和编码能正确匹配
+  await Promise.all([loadBldgProcessOptions(), loadRoadProcessOptions()])
   await getSubstationInfo()
 })
 
