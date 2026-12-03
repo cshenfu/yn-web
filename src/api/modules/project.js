@@ -215,3 +215,8 @@ export async function getTaskData(data) {
 export async function recalculateProject(data) {
   return await publicService.post('/admin-api/det/task/recalculate', data);
 }
+
+// 取消计算任务
+export async function cancelTask(data) {
+  return await publicService.post('/admin-api/det/task/cancel', data);
+}

@@ -124,6 +124,8 @@
               v-if="['PENDING', 'DISPATCHED', 'PROCESSING', 'EXCHANGE'].includes(row.status)"
               link
               class="action-btn warning-btn"
+              :loading="cancellingTaskIds.includes(String(row.id))"
+              :disabled="cancellingTaskIds.includes(String(row.id))"
               @click="handleCancel(row)"
             >
               取消计算
@@ -193,6 +195,7 @@ const recalculateCheckLoading = ref(true)
 const recalculateCheckFailed = ref(false)
 const hasRunningTasks = ref(false)
 const recalculating = ref(false)
+const cancellingTaskIds = ref([])
 
 const searchParams = reactive({
   status: '',
@@ -389,13 +392,36 @@ const handleRecalculateAll = async () => {
 }
 
 const handleCancel = async (row) => {
+  const taskId = String(row?.id ?? '')
+  if (!taskId || cancellingTaskIds.value.includes(taskId)) return
+
+  cancellingTaskIds.value.push(taskId)
   try {
-    await ElMessageBox.confirm('确定要取消该计算任务吗？', '提示', { type: 'warning' })
-    // TODO: 调用取消接口
-    ElMessage.success('已取消计算')
-    getList()
-  } catch (e) {
-    if (e !== 'cancel') console.error(e)
+    await ElMessageBox.confirm('确定要取消该计算任务吗？', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      distinguishCancelAndClose: true,
+    })
+
+    const res = await api.cancelTask({
+      projectId: Number(projectId),
+      taskId: Number(row.id),
+      taskType: Number(activeTab.value),
+    })
+
+    if (res?.code !== 200) {
+      throw new Error(res?.msg || '取消计算失败')
+    }
+
+    ElMessage.success(res?.msg || '已成功取消计算')
+    await Promise.all([getList(), checkRecalculateAvailability()])
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    console.error('取消计算任务失败:', error)
+    ElMessage.error(error?.message || '取消计算失败')
+  } finally {
+    cancellingTaskIds.value = cancellingTaskIds.value.filter((id) => id !== taskId)
   }
 }
 
