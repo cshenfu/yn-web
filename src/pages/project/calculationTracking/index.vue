@@ -200,6 +200,14 @@ const recalculating = ref(false)
 const cancellingTaskIds = ref([])
 const restartingTaskIds = ref([])
 
+// 单任务重新计算接口使用的任务类型标识
+const RESTART_TASK_TYPES = {
+  '1': 'road',
+  '2': 'windTurbine',
+  '3': 'platform',
+  '4': 'substation',
+}
+
 const searchParams = reactive({
   status: '',
   createTimeRange: [],
@@ -441,9 +449,14 @@ const handleRetry = async (row) => {
       distinguishCancelAndClose: true,
     })
 
+    const taskType = RESTART_TASK_TYPES[activeTab.value]
+    if (!taskType) {
+      throw new Error('无法识别当前任务类型')
+    }
+
     const res = await api.restartTask({
       id: Number(row.id),
-      type: String(activeTab.value),
+      type: taskType,
     })
 
     if (res?.code !== 200) {
