@@ -319,8 +319,10 @@ export function useLayerControl({ projectId, active, map }) {
       if (item.groupKey === 'area') return
 
       const groupStatus = statusByGroup.get(item.groupKey)
+      // 当前日期快照中没有该类型的数据时，也必须按“未施工”处理，
+      // 不能回退到 construction-data 的实时状态，否则历史日期会显示成当前颜色。
       const nextStatus = !groupStatus
-        ? null
+        ? 'pending'
         : groupStatus.completedNames.has(item.name)
           ? 'done'
           : groupStatus.inProgressNames.has(item.name)
