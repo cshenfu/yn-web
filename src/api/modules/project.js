@@ -220,3 +220,8 @@ export async function recalculateProject(data) {
 export async function cancelTask(data) {
   return await publicService.post('/admin-api/det/task/cancel', data);
 }
+
+// 重新发起单个计算任务
+export async function restartTask(params) {
+  return await publicService.get('/admin-api/det/task/task/restart', params);
+}

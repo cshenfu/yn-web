@@ -135,6 +135,8 @@
               v-if="['FAILED', 'CANCELLED'].includes(row.status)"
               link
               class="action-btn warning-btn"
+              :loading="restartingTaskIds.includes(String(row.id))"
+              :disabled="restartingTaskIds.includes(String(row.id))"
               @click="handleRetry(row)"
             >
               重新计算
@@ -196,6 +198,7 @@ const recalculateCheckFailed = ref(false)
 const hasRunningTasks = ref(false)
 const recalculating = ref(false)
 const cancellingTaskIds = ref([])
+const restartingTaskIds = ref([])
 
 const searchParams = reactive({
   status: '',
@@ -426,12 +429,35 @@ const handleCancel = async (row) => {
 }
 
 const handleRetry = async (row) => {
+  const taskId = String(row?.id ?? '')
+  if (!taskId || restartingTaskIds.value.includes(taskId)) return
+
+  restartingTaskIds.value.push(taskId)
   try {
-    // TODO: 调用重新计算接口
-    ElMessage.success('已重新发起计算')
-    getList()
+    await ElMessageBox.confirm('确定要重新计算该任务吗？', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      distinguishCancelAndClose: true,
+    })
+
+    const res = await api.restartTask({
+      id: Number(row.id),
+      type: String(activeTab.value),
+    })
+
+    if (res?.code !== 200) {
+      throw new Error(res?.msg || '重新计算失败')
+    }
+
+    ElMessage.success(res?.msg || '已成功发起重新计算')
+    await Promise.all([getList(), checkRecalculateAvailability()])
   } catch (error) {
-    ElMessage.error('操作失败')
+    if (error === 'cancel' || error === 'close') return
+    console.error('重新计算任务失败:', error)
+    ElMessage.error(error?.message || '重新计算失败')
+  } finally {
+    restartingTaskIds.value = restartingTaskIds.value.filter((id) => id !== taskId)
   }
 }
 
