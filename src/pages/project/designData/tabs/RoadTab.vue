@@ -330,6 +330,7 @@ const processOptions = [
   { key: '换填',   needThickness: false },
   { key: '垫层',   needThickness: true  },
   { key: '基层',   needThickness: true  },
+  { key: '钢筋',   needThickness: false },
   { key: '面层',   needThickness: true  },
   { key: '挡墙',   needThickness: false },
   { key: '边沟',   needThickness: false },
