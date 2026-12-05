@@ -104,7 +104,7 @@ import { ElMessageBox, ElMessage } from 'element-plus'
 import { logout } from '@/api/modules/login'
 
 const props = defineProps({
-  title: { type: String, default: '风电场施工数字孪生平台' },
+  title: { type: String, default: '风电场施工数字孪生平台1' },
   tagText: { type: String, default: '' },
   menus: {
     type: Array,

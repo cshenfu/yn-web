@@ -2,7 +2,7 @@
     <div class="head">
         <!-- <img src="../../assets/img/login/login-logo.png" alt=""> -->
         <div class="head-set">
-            <span>风电场施工数字孪生平台</span>
+            <span>风电场施工数字孪生平台1</span>
             <div class="btn-box">
                 <button class="btn-item">数据总览</button>
                 <button class="btn-item">道路工程</button>
