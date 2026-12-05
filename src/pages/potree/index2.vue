@@ -47,7 +47,7 @@
     </div>
 
     <SurveyPointListPanel
-      :visible="surveyPanelVisible"
+      :visible="surveyPanelVisible && !isPouringTemplate"
       :indicator="surveyPanelIndicator"
       :comparison-indicator="surveyPanelComparisonIndicator"
       :features="surveyPanelFeatures"
@@ -64,6 +64,7 @@
       :placement="measurePopup.placement"
       :sample-name="measurePopup.sampleName"
       :process-code="selectedProcess"
+      :page-type="currentPageType"
       :hidden-rebar-groups="hiddenRebarGroups"
       :selected-rebar-spec="selectedRebarSpec"
       @close="closeMeasurePopup"
@@ -199,6 +200,12 @@ const entityTitle = computed(
   () => ENTITY_TITLES[currentPageType.value] ?? '路段名称',
 )
 const moduleName = computed(() => MODULE_NAMES[currentPageType.value] || '道路工程')
+const isPouringTemplate = computed(() => {
+  const processOption = filterBar.processOptions.find(
+    (option) => String(option.value) === String(selectedProcess.value),
+  )
+  return String(processOption?.label || '').includes('浇筑模板')
+})
 const entityPlaceholder = computed(() => `请选择${entityTitle.value}`)
 
 const dataGetters = {

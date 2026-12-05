@@ -284,11 +284,11 @@ const SURVEY_INDICATORS = new Set([
 ])
 
 /**
- * 土石方卡片中"设计值"需要显示为 '-' 的工序 code 集合。
- * 目前：风机基础 - 基础回填（code 6）不展示设计值。
- * 后续如需新增，往集合里加 code 即可。
+ * 土石方卡片中需要隐藏设计值的工序。
+ * code 6 在风机基础中为基础回填；道路及升压站道路中基层/面层工序也不展示设计值。
  */
 const HIDE_EARTHWORK_DESIGN_PROCESS_CODES = new Set([6])
+const HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES = new Set([5, 6])
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -300,6 +300,7 @@ const props = defineProps({
   placement: { type: String, default: 'anchor' },
   sampleName: { type: String, default: '' },
   processCode: { type: [Number, String], default: null },
+  pageType: { type: String, default: '' },
   hiddenRebarGroups: { type: Array, default: () => [] },
   selectedRebarSpec: { type: Object, default: null },
 })
@@ -659,7 +660,10 @@ function buildEarthworkSummary(stats, sampleName, processCode) {
   const volUnit = stats?.volumeUnit ?? stats?.unit ?? 'm³'
 
   // 基础回填等工序：设计值不展示，统一用 '-' 代替
+  const isRoadPavementProcess = ['road', 'booster'].includes(props.pageType)
+    && HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
   const hideDesign = HIDE_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
+    || isRoadPavementProcess
   const designCutText = hideDesign ? '-' : formatWithUnit(designCut, volUnit)
   const designFillText = hideDesign ? '-' : formatWithUnit(designFill, volUnit)
 
