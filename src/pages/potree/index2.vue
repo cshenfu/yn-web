@@ -201,17 +201,14 @@ const entityTitle = computed(
 )
 const moduleName = computed(() => MODULE_NAMES[currentPageType.value] || '道路工程')
 const isPouringTemplateEarthwork = computed(() => {
-  // 浇筑模板只属于风机基础；仅在风机基础模块的浇筑模板土石方工序隐藏测量弹窗。
+  // “浇筑模板”是风机基础下的工序名称，不是风机实体名称。
   if (currentPageType.value !== 'foundation') return false
 
-  const entityOption = processApi.entityOptions.value.find(
-    (option) => String(option.value) === String(processApi.selectedEntity.value),
-  )
   const processOption = processApi.processOptions.value.find(
-    (option) => String(option.value) === String(selectedProcess.value),
+    (option) => String(option.value) === String(processApi.selectedProcess.value),
   )
-  return String(entityOption?.label || '').includes('浇筑模板')
-    && String(processOption?.label || '').includes('土石方')
+  return String(processOption?.label || '').includes('浇筑模板')
+    && processApi.selectedIndicator.value === 'earthwork'
 })
 const entityPlaceholder = computed(() => `请选择${entityTitle.value}`)
 
