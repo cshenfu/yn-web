@@ -47,7 +47,7 @@
     </div>
 
     <SurveyPointListPanel
-      :visible="surveyPanelVisible && !isPouringTemplateEarthwork"
+      :visible="surveyPanelVisible"
       :indicator="surveyPanelIndicator"
       :comparison-indicator="surveyPanelComparisonIndicator"
       :features="surveyPanelFeatures"
@@ -55,7 +55,7 @@
     />
 
     <SurveyMeasurementPopup
-      :visible="measurePopup.visible"
+      :visible="measurePopup.visible && !isPouringTemplateEarthwork"
       :x="measurePopup.x"
       :y="measurePopup.y"
       :indicator="measurePopup.indicator"
@@ -201,8 +201,11 @@ const entityTitle = computed(
 )
 const moduleName = computed(() => MODULE_NAMES[currentPageType.value] || '道路工程')
 const isPouringTemplateEarthwork = computed(() => {
+  // 浇筑模板只属于风机基础；仅在风机基础模块的浇筑模板土石方工序隐藏测量弹窗。
+  if (currentPageType.value !== 'foundation') return false
+
   const entityOption = processApi.entityOptions.value.find(
-    (option) => String(option.value) === String(selectedEntity.value),
+    (option) => String(option.value) === String(processApi.selectedEntity.value),
   )
   const processOption = processApi.processOptions.value.find(
     (option) => String(option.value) === String(selectedProcess.value),
