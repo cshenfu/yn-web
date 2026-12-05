@@ -141,15 +141,16 @@
             >
               重新计算
             </el-button>
-            <!-- 已完成的任务可以查看结果 -->
+            <!-- 已完成的任务可以重新计算 -->
             <el-button
               v-if="row.status === 'COMPLETED'"
               link
-              type="primary"
-              class="action-btn"
-              @click="handleViewReport(row)"
+              class="action-btn warning-btn"
+              :loading="restartingTaskIds.includes(String(row.id))"
+              :disabled="restartingTaskIds.includes(String(row.id))"
+              @click="handleRetry(row)"
             >
-              查看结果
+              重新计算
             </el-button>
           </template>
         </el-table-column>
@@ -472,11 +473,6 @@ const handleRetry = async (row) => {
   } finally {
     restartingTaskIds.value = restartingTaskIds.value.filter((id) => id !== taskId)
   }
-}
-
-const handleViewReport = (row) => {
-  // TODO: 路由跳转或弹窗
-  console.log('查看报告', row)
 }
 
 onMounted(() => {

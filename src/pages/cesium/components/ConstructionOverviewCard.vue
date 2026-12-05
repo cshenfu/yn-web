@@ -53,25 +53,13 @@ function formatDecimal(value, digits = 2) {
 }
 
 /**
- * 把米转换成千米并保留两位小数。
- *
- * @param {number|null|undefined} meters - 长度，单位 m
- * @returns {string} 千米文案
- */
-function formatMetersAsKm(meters) {
-  if (meters == null) return '-'
-  return (Number(meters) / 1000).toFixed(2)
-}
-
-/**
- * 格式化工程指标。道路长度为米，展示时转为千米。
+ * 格式化工程指标，直接按接口原始数值展示，不再对道路长度除以 1000。
  *
  * @param {{key: string}} domain - 工程定义
  * @param {number|null|undefined} value - 原始值
  * @returns {string} 展示文案
  */
 function formatMetricValue(domain, value) {
-  if (domain.key === 'road') return formatMetersAsKm(value)
   return formatDecimal(value)
 }
 </script>
