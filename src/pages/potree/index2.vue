@@ -63,14 +63,9 @@
       :feature="measurePopup.feature"
       :placement="measurePopup.placement"
       :sample-name="measurePopup.sampleName"
-<<<<<<< HEAD
       :process-code="selectedProcess"
       :hidden-rebar-groups="hiddenRebarGroups"
       :selected-rebar-spec="selectedRebarSpec"
-=======
-      :page-type="currentPageType"         
-      :process-value="selectedProcess"      
->>>>>>> 2352ad905e721c3c912af9136e8a486bc20aaacc
       @close="closeMeasurePopup"
       @toggle-rebar-group="toggleRebarGroup"
       @locate-rebar-spec="locateRebarSpec"
