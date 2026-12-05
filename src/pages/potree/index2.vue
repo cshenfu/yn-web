@@ -47,7 +47,7 @@
     </div>
 
     <SurveyPointListPanel
-      :visible="surveyPanelVisible && !isPouringTemplate"
+      :visible="surveyPanelVisible && !isPouringTemplateEarthwork"
       :indicator="surveyPanelIndicator"
       :comparison-indicator="surveyPanelComparisonIndicator"
       :features="surveyPanelFeatures"
@@ -200,11 +200,15 @@ const entityTitle = computed(
   () => ENTITY_TITLES[currentPageType.value] ?? '路段名称',
 )
 const moduleName = computed(() => MODULE_NAMES[currentPageType.value] || '道路工程')
-const isPouringTemplate = computed(() => {
-  const processOption = filterBar.processOptions.find(
+const isPouringTemplateEarthwork = computed(() => {
+  const entityOption = processApi.entityOptions.value.find(
+    (option) => String(option.value) === String(selectedEntity.value),
+  )
+  const processOption = processApi.processOptions.value.find(
     (option) => String(option.value) === String(selectedProcess.value),
   )
-  return String(processOption?.label || '').includes('浇筑模板')
+  return String(entityOption?.label || '').includes('浇筑模板')
+    && String(processOption?.label || '').includes('土石方')
 })
 const entityPlaceholder = computed(() => `请选择${entityTitle.value}`)
 
