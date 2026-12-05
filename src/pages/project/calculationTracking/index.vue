@@ -1,7 +1,7 @@
 <template>
   <div class="calculation-tracking-page">
     <!-- 计算任务列表 -->
-    <div class="section-card task-section">
+    <div ref="taskSectionRef" class="section-card task-section">
       <div class="section-header">
         <div class="title-wrap">
           <span class="title">计算任务</span>
@@ -63,13 +63,13 @@
         <el-button link type="primary" class="reset-btn" @click="handleReset">重置</el-button>
       </div>
 
-      <!-- 数据表格 -->
+      <div class="table-wrap">
       <el-table
         v-loading="loading"
         :data="tableData"
         class="custom-table"
         row-key="id"
-        height="calc(100vh - 352px)"
+        :max-height="tableMaxHeight"
       >
         <el-table-column prop="id" label="计算ID" min-width="140" show-overflow-tooltip />
         
@@ -152,6 +152,7 @@
           <div class="table-empty">暂无计算任务</div>
         </template>
       </el-table>
+      </div>
 
       <!-- 分页 -->
       <div class="pagination-wrapper">
@@ -170,7 +171,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as api from '@/api/modules/project'
@@ -184,6 +185,9 @@ const projectId = route.query.projectId
 const loading = ref(false)
 const activeTab = ref('1')
 const tableData = ref([])
+const taskSectionRef = ref(null)
+const tableMaxHeight = ref(2000)
+let tableResizeObserver
 
 // 全量重新计算前的任务状态检查
 const RUNNING_STATUSES = ['PENDING', 'DISPATCHED', 'PROCESSING', 'EXCHANGE']
@@ -468,9 +472,34 @@ const handleRetry = async (row) => {
   }
 }
 
+/**
+ * 按分页以上的剩余高度限制表格，避免把空白撑成一行。
+ *
+ * @returns {void}
+ */
+const updateTableMaxHeight = () => {
+  const section = taskSectionRef.value
+  const wrap = section?.querySelector('.table-wrap')
+  const pager = section?.querySelector('.pagination-wrapper')
+  if (!section || !wrap || !pager) return
+  const padBottom = parseFloat(getComputedStyle(section).paddingBottom) || 0
+  const pagerGap = 8
+  const available = section.clientHeight - wrap.offsetTop - pager.offsetHeight - pagerGap - padBottom
+  tableMaxHeight.value = Math.max(Math.floor(available), 160)
+}
+
 onMounted(() => {
   getList()
   checkRecalculateAvailability()
+  updateTableMaxHeight()
+  if (typeof ResizeObserver !== 'undefined' && taskSectionRef.value) {
+    tableResizeObserver = new ResizeObserver(() => updateTableMaxHeight())
+    tableResizeObserver.observe(taskSectionRef.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  tableResizeObserver?.disconnect()
 })
 </script>
 
@@ -478,26 +507,36 @@ onMounted(() => {
 /* 保持原有样式，增加已取消的颜色 */
 .calculation-tracking-page {
   box-sizing: border-box;
-  height: 100%;
-  padding: 20px;
+  height: calc(100vh - var(--app-header-height, 72px));
+  padding: 12px 20px;
   background: #f6f6f6;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  overflow: hidden;
 }
 
 .section-card {
   background: #ffffff;
   border-radius: 4px;
-  padding: 20px;
+  padding: 12px 20px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.task-section {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .section-header {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .title-wrap {
@@ -537,8 +576,12 @@ onMounted(() => {
   gap: 12px;
 }
 
+.custom-tabs {
+  flex-shrink: 0;
+}
+
 .custom-tabs :deep(.el-tabs__header) {
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .custom-tabs :deep(.el-tabs__nav-wrap::after) {
@@ -565,9 +608,16 @@ onMounted(() => {
 
 .filter-bar {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+}
+
+.table-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .status-select {
@@ -647,7 +697,8 @@ onMounted(() => {
 
 .pagination-wrapper {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: 8px;
 }
 </style>
