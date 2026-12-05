@@ -399,6 +399,43 @@ const fetchFileTitleMeta = async (baseName, fileType) => {
 }
 
 /**
+ * 判断升压站进度数据是否属于 S07 类型。
+ * S07 类型必须与基础文件一起上传对应的 _路面.dxf 文件。
+ *
+ * @param {object} item - 当前上传项配置
+ * @param {string} baseName - 主文件名（不含扩展名）
+ * @returns {boolean}
+ */
+const needsSubstationPavementDxf = (item, baseName) => {
+  return item.key === 'progress.substation.pointCloud'
+    && String(baseName || '').startsWith('S07')
+}
+
+/**
+ * 校验 S07 升压站数据必须一次上传两个基础文件和一个路面 DXF 文件。
+ *
+ * @param {string} baseName - 主文件名（不含扩展名）
+ * @param {File[]} files - 用户选择的文件
+ * @returns {boolean}
+ */
+const validateSubstationPavementFiles = (baseName, files) => {
+  const actualNames = files.map(file => file.name)
+  const expected = [
+    `${baseName}.las`,
+    `${baseName}.dxf`,
+    `${baseName}_路面.dxf`
+  ]
+  const ok = files.length === 3 && expected.every(name => actualNames.includes(name))
+  if (ok) return true
+
+  ElMessage.error(
+    `S07 升压站数据必须一次性选择 3 个文件：${baseName}.las、`
+    + `${baseName}.dxf、${baseName}_路面.dxf，缺少或文件名称不匹配时不能上传`
+  )
+  return false
+}
+
+/**
  * 校验道路路面工序完工时必须一次上传三个文件。
  *
  * @param {string} baseName - 主文件名（不含扩展名）
@@ -481,6 +518,12 @@ const validateSelectedFiles = async (item, files) => {
     return null
   }
   const { baseName, baseNames } = getPrimaryBaseName(files)
+
+  // 升压站进度数据：文件名以 S07 开头时，必须同时上传两个基础文件和 _路面.dxf。
+  if (needsSubstationPavementDxf(item, baseName)) {
+    return validateSubstationPavementFiles(baseName, files) ? baseName : null
+  }
+
   let statusName = ''
   let processName = ''
   if (files.length === 2 || files.length === 3) {
