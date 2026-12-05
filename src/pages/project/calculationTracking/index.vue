@@ -1,11 +1,11 @@
 <template>
   <div class="calculation-tracking-page">
-    <!-- 顶部：计算设置 -->
-    <div class="section-card setting-section">
+    <!-- 计算任务列表 -->
+    <div class="section-card task-section">
       <div class="section-header">
         <div class="title-wrap">
-          <span class="title">计算设置</span>
-          <span class="desc">计算任务 仅对 00:00 开始计算前已修改数据</span>
+          <span class="title">计算任务</span>
+          <span class="desc">仅对 00:00 开始计算前已修改数据</span>
         </div>
         <div class="recalculate-actions">
           <span v-if="recalculateCheckLoading" class="desc">正在检查四类计算任务...</span>
@@ -21,13 +21,6 @@
             重计算全部数据
           </el-button>
         </div>
-      </div>
-    </div>
-
-    <!-- 下方：计算任务列表 -->
-    <div class="section-card task-section">
-      <div class="section-header">
-        <span class="title">计算任务</span>
       </div>
 
       <!-- 标签页 -->
@@ -76,7 +69,7 @@
         :data="tableData"
         class="custom-table"
         row-key="id"
-        height="calc(100vh - 430px)"
+        height="calc(100vh - 352px)"
       >
         <el-table-column prop="id" label="计算ID" min-width="140" show-overflow-tooltip />
         
@@ -498,11 +491,6 @@ onMounted(() => {
   border-radius: 4px;
   padding: 20px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-}
-
-.setting-section {
-  display: flex;
-  flex-direction: column;
 }
 
 .section-header {
