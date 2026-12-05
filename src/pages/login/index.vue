@@ -23,7 +23,7 @@
           >
           <div class="login-title">
             <p class="greet">欢迎登录</p>
-            <h2 class="platform">风电场施工数字孪生平台1</h2>
+            <h2 class="platform">风电场施工数字孪生平台</h2>
           </div>
 
           <el-form

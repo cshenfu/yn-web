@@ -5,8 +5,8 @@ const ynProdRustfs = 'https://yn.rustfs.wh-ge.com';
 
 const $config_api = {
     development: {
-        publicServiceUrl: ynTestApi,
-        rustfsUrl: ynTestRustfs,
+        publicServiceUrl: ynProdApi,
+        rustfsUrl: ynProdRustfs,
     },
     test: {
         publicServiceUrl: ynTestApi,
