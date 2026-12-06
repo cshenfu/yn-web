@@ -288,20 +288,13 @@ function isRebarPassed(stats, specRows) {
 }
 
 /**
- * 直径偏差、根数偏差两行，非零标红并合并扫描 / 设计列。
+ * 根数偏差行，非零标红并合并扫描 / 设计列；直径偏差按要求隐藏。
  *
  * @param {object|null|undefined} stats - 钢筋对比指标
- * @returns {object[]} 两行偏差
+ * @returns {object[]} 偏差行
  */
 function buildRebarDeviationRows(stats) {
   return [
-    {
-      key: 'diameter-dev',
-      label: '直径偏差',
-      scan: formatRebarDeviation(stats?.diameterDeviationMm, 'mm'),
-      merged: true,
-      tone: rebarDeviationTone(stats?.diameterDeviationMm),
-    },
     {
       key: 'count-dev',
       label: '根数偏差',

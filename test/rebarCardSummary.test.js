@@ -41,16 +41,16 @@ test('matched rebar card keeps diameter on the label and counts in scan/design',
     'Φ32mm',
     '下层环向筋',
     'Φ28mm',
-    '直径偏差',
     '根数偏差',
   ])
   assert.equal(card.rows[0].type, 'group')
   assert.equal(card.rows[1].scan, '192根')
   assert.equal(card.rows[1].design, '192根')
   assert.equal(card.rows[1].scanTone, undefined)
-  assert.equal(card.rows[5].scan, '0mm')
+  assert.equal(card.rows[5].scan, '0根')
   assert.equal(card.rows[5].tone, undefined)
   assert.equal(card.rows[5].merged, true)
+  assert.equal(card.rows.some((row) => row.label === '直径偏差'), false)
   assert.equal(card.rows.some((row) => row.label === '合格值'), false)
 })
 
@@ -87,10 +87,8 @@ test('mismatch and short count follow the design-draft highlight', () => {
   assert.equal(short.scanTone, 'fail')
   assert.equal(short.design, '53根')
   assert.equal(short.designTone, undefined)
-  const diameterDev = card.rows.find((row) => row.label === '直径偏差')
+  assert.equal(card.rows.find((row) => row.label === '直径偏差'), undefined)
   const countDev = card.rows.find((row) => row.label === '根数偏差')
-  assert.equal(diameterDev.scan, '-3mm')
-  assert.equal(diameterDev.tone, 'fail')
   assert.equal(countDev.scan, '-3根')
   assert.equal(countDev.tone, 'fail')
 })
@@ -104,7 +102,7 @@ test('explicit pass status stays green when numbers have no defect', () => {
   }, '')
   assert.equal(card.sample, '-')
   assert.equal(card.failed, false)
-  assert.equal(card.rows.length, 2)
+  assert.equal(card.rows.length, 1)
 })
 
 test('group row key matches geometry layer and rebar type', () => {
