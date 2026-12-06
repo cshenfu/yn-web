@@ -49,6 +49,14 @@
           <el-option label="已取消" value="CANCELLED" />
         </el-select>
 
+        <el-input
+          v-model="searchParams.keyword"
+          placeholder="搜索当前页"
+          clearable
+          class="filter-item keyword-input"
+          :suffix-icon="Search"
+        />
+
         <el-date-picker
           v-model="searchParams.createTimeRange"
           type="daterange"
@@ -149,7 +157,7 @@
         </el-table-column>
 
         <template #empty>
-          <div class="table-empty">暂无计算任务</div>
+          <div class="table-empty">{{ tableEmptyText }}</div>
         </template>
       </el-table>
       </div>
@@ -171,10 +179,12 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as api from '@/api/modules/project'
+import { filterCurrentPage } from './pageKeyword.js'
 
 defineOptions({ name: 'calculationTracking' })
 
@@ -184,6 +194,7 @@ const projectId = route.query.projectId
 
 const loading = ref(false)
 const activeTab = ref('1')
+const pageRows = ref([])
 const tableData = ref([])
 const taskSectionRef = ref(null)
 const tableMaxHeight = ref(2000)
@@ -208,6 +219,7 @@ const RESTART_TASK_TYPES = {
 
 const searchParams = reactive({
   status: '',
+  keyword: '',
   createTimeRange: [],
 })
 
@@ -231,6 +243,16 @@ const statusMap = {
 const getStatusText = (status) => statusMap[status]?.text || status || '-'
 const getStatusClass = (status) => statusMap[status]?.class || ''
 
+/**
+ * 表格空状态文案。当前页有数据但关键字未命中时提示无匹配。
+ *
+ * @returns {string} 空状态文案
+ */
+const tableEmptyText = computed(() => {
+  if (searchParams.keyword.trim() && pageRows.value.length > 0) return '当前页无匹配结果'
+  return '暂无计算任务'
+})
+
 // 处理参与计算数据：升压站从 fileList[].fileName 获取，其他类型继续使用 fileNames
 const formatParticipatingFiles = (row) => {
   if (activeTab.value === '4') {
@@ -248,6 +270,37 @@ const formatParticipatingFiles = (row) => {
   }
   return fileNames
 }
+
+/**
+ * 收集当前行在表格中的展示文本。
+ *
+ * @param {object} row - 任务行
+ * @returns {Array<string | number>} 各列展示文本
+ */
+const getRowSearchTexts = (row) => {
+  const reason = row.status === 'FAILED' && row.failReason ? row.failReason : '-'
+  const cost = row.costHours != null ? Number(row.costHours).toFixed(1) : '-'
+  return [
+    row.id,
+    formatParticipatingFiles(row),
+    row.statusDesc || getStatusText(row.status),
+    reason,
+    row.calculateStartTime || '-',
+    row.calculateFinishTime || '-',
+    cost,
+  ]
+}
+
+/**
+ * 按搜索框过滤当前页。关键字为空白时展示整页。
+ *
+ * @returns {void}
+ */
+const applyPageKeywordFilter = () => {
+  tableData.value = filterCurrentPage(pageRows.value, searchParams.keyword, getRowSearchTexts)
+}
+
+watch(() => searchParams.keyword, applyPageKeywordFilter)
 
 // 获取列表数据
 const getList = async () => {
@@ -272,9 +325,9 @@ const getList = async () => {
     const res = await api.getTaskData(reqData)
     
     if (res.code === 200) {
-      // 根据提供的响应参数，数据在 res.data.list
-      tableData.value = res.data?.list || []
+      pageRows.value = res.data?.list || []
       pageInfo.total = res.data?.total || 0
+      applyPageKeywordFilter()
     } else {
       ElMessage.error(res.msg || '获取任务列表失败')
     }
@@ -293,6 +346,7 @@ const handleSearch = () => {
 
 const handleReset = () => {
   searchParams.status = ''
+  searchParams.keyword = ''
   searchParams.createTimeRange = []
   handleSearch()
 }
@@ -624,8 +678,15 @@ onBeforeUnmount(() => {
   width: 120px;
 }
 
-.date-picker {
-  width: 260px;
+.keyword-input {
+  width: 200px;
+}
+
+/* 646px 是日期范围弹窗宽度；border-box 把左右 10px 内边距算进去，外沿才能对齐 */
+.filter-bar :deep(.date-picker.el-date-editor) {
+  box-sizing: border-box;
+  flex: none;
+  width: 646px;
 }
 
 .search-btn {
