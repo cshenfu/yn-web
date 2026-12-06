@@ -16,6 +16,7 @@ import {
 } from '@/utils/potreeViewFitUtils.js'
 import { EMPTY_CLOUD_HINT } from './processData.js'
 import { releasePointCloud } from './potreeCloudDispose.js'
+import { createPointCloudPool } from './potreeCloudPool.js'
 import {
   applyPointPixelSize,
   clampPointPixelSize,
@@ -126,8 +127,6 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
 
   let viewer = null
   let currentPointCloud = null
-  // ── 钢筋层切换 ──
-  let currentPointCloudUrls = []
   let shapeNode = null
   let sceneGroundZ = 0
   let savedCameraState = null
@@ -149,11 +148,11 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
   const getViewer = () => viewer
 
   /**
-   * 当前是否挂着点云。
+   * 当前是否挂着点云（含隐藏中的同工序点云）。
    *
    * @returns {boolean} 有点云时为 true
    */
-  const hasPointCloud = () => !!currentPointCloud
+  const hasPointCloud = () => !!currentPointCloud || cloudPool.hasAnyLoaded()
 
   /**
    * 点云包围盒最低 Z，供宽度线贴地。
@@ -309,6 +308,7 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
    */
   const unloadPointCloud = () => {
     cloudLoadSeq += 1
+    cloudPool.clear()
     if (!viewer) return
     cloudLoading.value = false
     getClearLayers()?.()
@@ -324,14 +324,12 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
     }
     currentPointCloud = null
     cloudReady.value = false
-    // ── 钢筋层切换 ──
-    currentPointCloudUrls = []
   }
 
   /**
    * 加载点云；过期回调直接丢弃，避免切模块后旧点云回写。
    *
-   * 单 URL 语义：总是重载（与历史行为一致），加载后记录 URL 组。
+   * 单 URL 语义：总是重载（与历史行为一致），加载后登记到点云池。
    *
    * @param {string} url - metadata.json 地址
    * @param {() => void} [onReady] - 加载完成回调
@@ -339,7 +337,7 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
    */
   const loadPointCloud = (url, onReady) => {
     if (!viewer || !url) return Promise.resolve(false)
-    if (currentPointCloud) {
+    if (hasPointCloud()) {
       saveCameraState()
       unloadPointCloud()
     }
@@ -373,99 +371,100 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
           return
         }
         onPointCloudLoaded(event, seq, onReady)
-        currentPointCloudUrls = [url]
+        cloudPool.registerLoaded(url, currentPointCloud)
         resolve(true)
       })
     })
   }
 
-  // ── 钢筋层切换 ──
   /**
-   * 加载点云组：组相同直接回调，组不同才切云后回调。
+   * 探测并加载单朵点云供点云池挂载；会话过期时立即释放。
    *
-   * 语义与天梁版 ensureFoundationPointCloud 对齐：
-   * - 当前点云 URL 组与目标组逐项相等且已挂云 → 不重载，直接 onReady
-   * - 否则卸载当前云、并行加载新组、全部就绪后 onReady
-   *
-   * @param {string[]|string} urls - metadata.json 地址或地址组
-   * @param {() => void} [onReady] - 全部就绪回调
-   * @returns {Promise<void>} 加载结束（含组相同直接回调）即 resolve
+   * @param {string} url - metadata.json 地址
+   * @param {number} poolSeq - 点云池会话序号
+   * @param {number} idx - 点云名称下标
+   * @returns {Promise<object|null>} PointCloudOctree，失败或过期为 null
    */
-  const loadPointCloudGroup = (urls, onReady) => {
-    if (!viewer) return Promise.resolve()
-
-    const validUrls = [
-      ...new Set((Array.isArray(urls) ? urls : [urls]).filter(Boolean)),
-    ]
-    if (!validUrls.length) return Promise.resolve()
-
-    const sameGroup =
-      !!currentPointCloud &&
-      validUrls.length === currentPointCloudUrls.length &&
-      validUrls.every((url, i) => url === currentPointCloudUrls[i])
-
-    if (sameGroup) {
-      onReady?.()
-      return Promise.resolve()
-    }
-
-    if (currentPointCloud) saveCameraState()
-    unloadPointCloud()
-
-    const seq = ++cloudLoadSeq
-    cloudLoading.value = true
-    cloudEmptyHint.value = ''
-
-    return Promise.all(validUrls.map((url) => probePotreeUrl(url))).then(
-      (okList) => {
-        if (seq !== cloudLoadSeq) return
-        const okUrls = validUrls.filter((_, i) => okList[i])
-        if (!okUrls.length) {
-          cloudLoading.value = false
-          cloudEmptyHint.value = EMPTY_CLOUD_HINT
+  const loadPooledPointCloud = async (url, poolSeq, idx) => {
+    const ok = await probePotreeUrl(url)
+    if (!ok || !viewer || poolSeq !== cloudPool.getSeq()) return null
+    return new Promise((resolve) => {
+      Potree.loadPointCloud(url, `pointcloud_${idx}`, (event) => {
+        if (!viewer || poolSeq !== cloudPool.getSeq()) {
+          releasePointCloud(event.pointcloud)
+          resolve(null)
           return
         }
+        resolve(event.pointcloud)
+      })
+    })
+  }
 
-        let pending = okUrls.length
-        const loadedPCs = []
+  /**
+   * 把池中新加载的点云挂入主场景，仅首朵云触发视角拟合与 LRU。
+   *
+   * @param {object} pc - PointCloudOctree 实例
+   * @param {boolean} isFirst - 是否本池首朵挂入的点云
+   * @returns {void}
+   */
+  const attachPooledCloud = (pc, isFirst) => {
+    viewer.scene.addPointCloud(pc)
+    applyPointPixelSize(pc.material, pointPixelSize.value)
+    if (isFirst) {
+      applyLoadedCloudView()
+      startLruCleanup()
+    }
+  }
 
-        const onOne = (event) => {
-          if (seq !== cloudLoadSeq) {
-            releasePointCloud(event.pointcloud)
-            return
-          }
-          const pc = event.pointcloud
-          viewer.scene.addPointCloud(pc)
-          applyPointPixelSize(pc.material, pointPixelSize.value)
-          loadedPCs.push(pc)
-          pending -= 1
-          if (pending > 0) return
+  /**
+   * 按已加载点云集合更新最低地面 Z 与 Viewer 状态。
+   *
+   * @param {object} status - createPointCloudPool 上报的状态快照
+   * @returns {void}
+   */
+  const handlePoolStatusChange = (status) => {
+    currentPointCloud = status.current
+    cloudReady.value = status.hasVisible
+    cloudLoading.value = status.isLoadingVisible
+    const groundZs = [...status.loaded.values()]
+      .map((p) => p.boundingBox?.clone().applyMatrix4(p.matrixWorld)?.min.z)
+      .filter(Number.isFinite)
+    if (groundZs.length) sceneGroundZ = Math.min(...groundZs)
+  }
 
-          currentPointCloud = loadedPCs[0]
-          cloudReady.value = true
-          currentPointCloudUrls = okUrls.slice()
-          applyLoadedCloudView()
-          startLruCleanup()
+  const cloudPool = createPointCloudPool({
+    loadOne: loadPooledPointCloud,
+    onCloudAttached: attachPooledCloud,
+    onResetPool: () => {
+      if (hasPointCloud()) saveCameraState()
+      unloadPointCloud()
+    },
+    onStatusChange: handlePoolStatusChange,
+  })
 
-          const groundZs = loadedPCs
-            .map((p) =>
-              p.boundingBox
-                ?.clone()
-                .applyMatrix4(p.matrixWorld)
-                ?.min.z,
-            )
-            .filter(Number.isFinite)
-          if (groundZs.length) sceneGroundZ = Math.min(...groundZs)
-
-          cloudLoading.value = false
-          onReady?.()
-        }
-
-        okUrls.forEach((url, idx) => {
-          Potree.loadPointCloud(url, `pointcloud_${idx}`, onOne)
-        })
-      },
-    )
+  /**
+   * 同步工序点云显隐：同工序仅切 visible 并懒加载缺失云，不销毁已有云与矢量层；
+   * 跨工序才卸载旧池并加载新组。
+   *
+   * @param {string[]|string} urls - 需要展示的 metadata.json 地址列表
+   * @param {() => void} [onReady] - 就绪回调（至少一朵可见云已挂载时触发）
+   * @param {{groupUrls?: string[]}} [options] - 同工序全部候选地址池
+   * @returns {Promise<boolean>} 所有目标展示点云都已加载成功时为 true
+   */
+  const loadPointCloudGroup = async (urls, onReady, options = {}) => {
+    if (!viewer) return false
+    cloudEmptyHint.value = ''
+    const result = await cloudPool.sync(urls, options.groupUrls)
+    if (result.stale) return false
+    if (
+      !cloudReady.value
+      && !cloudPool.hasPendingLoads()
+      && cloudPool.hasDesiredVisible()
+    ) {
+      cloudEmptyHint.value = EMPTY_CLOUD_HINT
+    }
+    if (result.anyLoaded) onReady?.()
+    return result.ok
   }
 
   /**
@@ -529,17 +528,6 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
   }
 
   /**
-   * 主屏是否已经是施工后那一朵云。
-   *
-   * @param {string} afterUrl - 施工后 metadata.json
-   * @returns {boolean} 已是该地址时为 true
-   */
-  const isShowingAfterUrl = (afterUrl) => {
-    return currentPointCloudUrls.length === 1
-      && currentPointCloudUrls[0] === afterUrl
-  }
-
-  /**
    * 把施工前点云装进副 Viewer。
    *
    * @param {string} beforeUrl - 施工前 metadata.json
@@ -562,7 +550,7 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
   }
 
   /**
-   * 进入分屏：主屏对齐施工后，右屏加载施工前并联动相机。
+   * 进入分屏：主屏仅展示施工后（保留施工前缓存隐藏），右屏加载施工前并联动相机。
    *
    * @param {{before: string, after: string}} urls - 施工前 / 施工后地址
    * @returns {Promise<boolean>} 成功进入时为 true
@@ -572,8 +560,11 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
     const beforeEl = document.getElementById('potree_render_area_before')
     if (!beforeEl) return false
     exitSplitCompare()
-    const afterOk = isShowingAfterUrl(urls.after)
-      || await loadPointCloud(urls.after)
+    const afterOk = await loadPointCloudGroup(
+      [urls.after],
+      undefined,
+      { groupUrls: [urls.before, urls.after] },
+    )
     if (!afterOk || !viewer) return false
     const beforeOk = await probePotreeUrl(urls.before)
     if (!beforeOk) return false

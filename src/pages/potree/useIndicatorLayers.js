@@ -47,7 +47,6 @@ import {
 import { frameWorldBounds } from '@/utils/potreeViewFitUtils.js'
 import {
   defaultHiddenRebarGroups,
-  hiddenRebarGroupsAfterCloudToggle,
   isRebarGroupShown,
   rebarCardKeptAcrossReload,
 } from '@/utils/rebarCardSummary.js'
@@ -923,12 +922,14 @@ export function useIndicatorLayers(options) {
   }
 
   /**
-   * 清理分屏施工前副屏上的钢筋线。
+   * 清理分屏施工前副屏上的钢筋线；若单根气泡锚在副屏也一并关闭。
    *
    * @returns {void}
    */
   const clearBeforeRebarLines = () => {
-    disposeRebarLines(beforeRebarObjects, getBeforeViewer?.())
+    const beforeViewer = getBeforeViewer?.()
+    if (beforeViewer && rebarPopupViewer === beforeViewer) closeClickedRebar()
+    disposeRebarLines(beforeRebarObjects, beforeViewer)
     beforeRebarObjects = []
   }
 
@@ -999,22 +1000,6 @@ export function useIndicatorLayers(options) {
     if (kept) popupApi.measurePopup.value = kept
     closeEarthworkZone()
     indicatorLegend.value = null
-  }
-
-  /**
-   * 施工前开关下层筋，施工后开关上层筋。
-   *
-   * @param {'before'|'after'} which - 被切换的点云
-   * @param {boolean} active - 切换后是否打开
-   * @returns {void}
-   */
-  const applyCloudRebarToggle = (which, active) => {
-    hiddenRebarGroups.value = hiddenRebarGroupsAfterCloudToggle(
-      hiddenRebarGroups.value,
-      which,
-      active,
-    )
-    applyRebarGroupVisibility()
   }
 
   /**
@@ -1134,7 +1119,7 @@ export function useIndicatorLayers(options) {
     rebarBarPopup: rebarBarPopupApi.measurePopup,
     closeRebarBarPopup: closeClickedRebar,
     clearRebarSelection,
-    applyCloudRebarToggle,
+    clearBeforeRebarLines,
     clearOverlaysForCloudReload,
   }
 }

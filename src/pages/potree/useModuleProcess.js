@@ -295,34 +295,34 @@ export function useModuleProcess(options) {
   }
 
   /**
-   * 按施工前 / 施工后勾选加载点云，可叠加。
+   * 按施工前 / 施工后勾选同步点云显隐，可叠加；仅切 visible 与按需懒加载，不销毁点云也不动矢量层。
    *
    * @returns {void}
    */
   const applyCloudOverlay = () => {
     const files = currentGroupedData.value?.potree?.output_files
+    const allUrls = listPotreeMetadataUrls(files)
+    if (!allUrls.length) {
+      viewerApi.unloadPointCloud()
+      viewerApi.cloudEmptyHint.value = EMPTY_CLOUD_HINT
+      return
+    }
     const selected = selectCloudUrls(files, {
       before: beforeCloudActive.value,
       after: afterCloudActive.value,
     })
-    const refreshLines = () => layersApi.syncRebarLines?.()
-    if (!selected.length) {
-      viewerApi.unloadPointCloud()
-      viewerApi.cloudEmptyHint.value = listPotreeMetadataUrls(files).length
-        ? ''
-        : EMPTY_CLOUD_HINT
-      refreshLines()
-      return
-    }
     viewerApi.cloudEmptyHint.value = ''
-    viewerApi.loadPointCloudGroup(selected, () => {
-      viewerApi.setLastCloudRoadKey(getCurrentEntityKey())
-      refreshLines()
-    })
+    viewerApi.loadPointCloudGroup(
+      selected,
+      () => {
+        viewerApi.setLastCloudRoadKey(getCurrentEntityKey())
+      },
+      { groupUrls: allUrls },
+    )
   }
 
   /**
-   * 切换施工前或施工后勾选并刷新地图；分屏开启时先退出。
+   * 切换施工前或施工后点云显隐；分屏开启时先退出，不联动矢量钢筋显隐。
    *
    * @param {'before'|'after'} which - 目标勾选
    * @returns {void}
@@ -334,12 +334,6 @@ export function useModuleProcess(options) {
     } else {
       if (afterCloudDisabled.value) return
       afterCloudActive.value = !afterCloudActive.value
-    }
-    if (selectedIndicator.value === 'rebar') {
-      const active = which === 'before'
-        ? beforeCloudActive.value
-        : afterCloudActive.value
-      layersApi.applyCloudRebarToggle?.(which, active)
     }
     if (splitCompareActive.value) forceExitSplitCompare()
     applyCloudOverlay()
@@ -512,14 +506,14 @@ export function useModuleProcess(options) {
   )
 
   /**
-   * 关掉分屏。先按当前勾选重画主屏钢筋线，再销毁施工前副屏。
+   * 关掉分屏。清理施工前副屏钢筋线并销毁副屏，不重建主屏矢量层。
    *
    * @returns {void}
    */
   const forceExitSplitCompare = () => {
     if (!splitCompareActive.value && !viewerApi.isSplitCompareActive?.()) return
     splitCompareActive.value = false
-    layersApi.syncRebarLines?.()
+    layersApi.clearBeforeRebarLines?.()
     viewerApi.exitSplitCompare()
   }
 

@@ -88,7 +88,9 @@ function getPositionRangeBox(pointcloud) {
  */
 export function getPointCloudWorldBox(viewer) {
   const clouds = viewer?.scene?.pointclouds ?? []
-  const boxes = clouds.map(getPositionRangeBox).filter(Boolean)
+  const visible = clouds.filter((pc) => pc?.visible !== false)
+  const target = visible.length ? visible : clouds
+  const boxes = target.map(getPositionRangeBox).filter(Boolean)
   if (boxes.length) {
     return {
       min: {
@@ -103,7 +105,7 @@ export function getPointCloudWorldBox(viewer) {
       },
     }
   }
-  return viewer.getBoundingBox?.(clouds) ?? null
+  return viewer.getBoundingBox?.(target) ?? null
 }
 
 /**
