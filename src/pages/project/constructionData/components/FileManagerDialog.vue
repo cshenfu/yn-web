@@ -29,13 +29,22 @@
           </el-icon>
         </div>
 
-        <button
-          class="dialog-upload-btn"
-          :disabled="loading || uploading"
-          @click="emit('upload', item)"
-        >
-          {{ uploading ? `${uploadProgress}%` : '上传数据' }}
-        </button>
+        <div class="toolbar-actions">
+          <el-input
+            v-model="keyword"
+            class="file-keyword-input"
+            placeholder="搜索当前页"
+            clearable
+            :suffix-icon="Search"
+          />
+          <button
+            class="dialog-upload-btn"
+            :disabled="loading || uploading"
+            @click="emit('upload', item)"
+          >
+            {{ uploading ? `${uploadProgress}%` : '上传数据' }}
+          </button>
+        </div>
       </div>
 
       <!-- 表格区：唯一滚动区域 -->
@@ -43,7 +52,7 @@
         <el-table
           ref="tableRef"
           v-loading="loading"
-          :data="pagedFileList"
+          :data="visibleFileList"
           border
           height="100%"
           class="file-manager-table"
@@ -59,6 +68,10 @@
               {{ formatFileSize(row.fileSize ?? row.size) }}
             </template>
           </el-table-column>
+          <template #empty>
+            <div class="table-empty">{{ tableEmptyText }}</div>
+          </template>
+
           <el-table-column label="操作" width="120" align="center">
             <template #default="{ row }">
               <el-button
@@ -93,8 +106,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Search } from '@element-plus/icons-vue'
 import { getFileList, deletBigFile } from '@/api/modules/project'
+import { filterCurrentPage } from '@/pages/project/calculationTracking/pageKeyword.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -107,6 +121,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'upload', 'refresh'])
 
 const loading = ref(false)
+const keyword = ref('')
 const fileList = ref([])
 const deletingFileId = ref(null)
 const tableRef = ref(null)
@@ -158,6 +173,37 @@ const formatFileSize = (value) => {
   if (value < 1024 * 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`
   return `${(value / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
+
+/**
+ * 收集文件行在表格中的展示文本。
+ *
+ * @param {object} row - 文件行
+ * @returns {string[]} 文件名、创建时间、文件大小
+ */
+const getFileSearchTexts = (row) => [
+  row?.fileName,
+  formatFileDate(row?.createTime),
+  formatFileSize(row?.fileSize ?? row?.size),
+]
+
+/**
+ * 按搜索框过滤当前页。关键字为空白时展示整页。
+ *
+ * @returns {object[]} 当前页命中的文件
+ */
+const visibleFileList = computed(() =>
+  filterCurrentPage(pagedFileList.value, keyword.value, getFileSearchTexts),
+)
+
+/**
+ * 表格空状态文案。当前页有数据但关键字未命中时提示无匹配。
+ *
+ * @returns {string} 空状态文案
+ */
+const tableEmptyText = computed(() => {
+  if (keyword.value.trim() && pagedFileList.value.length > 0) return '当前页无匹配结果'
+  return '暂无数据'
+})
 
 const totalSize = computed(() => {
   const total = fileList.value.reduce((sum, file) => {
@@ -228,6 +274,7 @@ watch(
   ([visible]) => {
     if (visible) {
       currentPage.value = 1
+      keyword.value = ''
       loadFiles()
     }
   },
@@ -238,6 +285,25 @@ defineExpose({ refresh: loadFiles })
 </script>
 
 <style scoped>
+.toolbar-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.file-keyword-input {
+  width: 200px;
+}
+
+.file-keyword-input :deep(.el-input__wrapper) {
+  height: 28px;
+}
+
+.table-empty {
+  color: #909399;
+}
+
 /* ================= 弹窗：固定尺寸，内部纵向 flex ================= */
 :deep(.file-manager-dialog) {
   /* 固定宽高（top="8vh" 控制纵向位置） */
