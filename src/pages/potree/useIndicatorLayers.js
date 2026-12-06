@@ -44,7 +44,6 @@ import {
   highlightRebarSpec,
   hitTestRebarLines,
 } from '@/utils/potreeRebarUtils.js'
-import { frameWorldBounds } from '@/utils/potreeViewFitUtils.js'
 import {
   defaultHiddenRebarGroups,
   isRebarGroupShown,
@@ -957,6 +956,12 @@ export function useIndicatorLayers(options) {
     closeRebarBarIfHidden()
   }
 
+  /**
+   * 切换钢筋规格高亮；若所属分组隐藏则先展开，不调整相机视角。
+   *
+   * @param {{groupKey: string, diameterMm: number}} spec - 目标规格
+   * @returns {void}
+   */
   const locateRebarSpec = (spec) => {
     const selected = selectedRebarSpec.value
     if (selected?.groupKey === spec.groupKey && selected.diameterMm === spec.diameterMm) {
@@ -977,8 +982,6 @@ export function useIndicatorLayers(options) {
     highlightRebarSpec(beforeRebarObjects, spec, pickedRebarLine)
     selectedRebarSpec.value = spec
     if (hiddenRebarGroups.value.includes(spec.groupKey)) toggleRebarGroup(spec.groupKey)
-    driveMainCamera?.()
-    frameWorldBounds(getViewer(), bounds)
   }
 
   /**
