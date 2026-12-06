@@ -2,7 +2,10 @@
  * 施工前后分屏：副 Viewer 创建销毁、相机拷贝与联动。
  */
 
-import { applyLeftPanRightRotate } from '@/utils/potreeOrbitMouseUtils.js'
+import {
+  applyLeftPanRightRotate,
+  applySurfaceAnchoredZoom,
+} from '@/utils/potreeOrbitMouseUtils.js'
 import { stopStandardViewFlight } from '@/utils/potreeViewFitUtils.js'
 import { releasePointCloud } from './potreeCloudDispose.js'
 import {
@@ -77,6 +80,7 @@ export function createBeforeViewer(el) {
   viewer.setBackground('none')
   viewer.scene.scene.background = null
   applyLeftPanRightRotate(viewer)
+  applySurfaceAnchoredZoom(viewer)
   return viewer
 }
 

@@ -3,11 +3,15 @@
  */
 
 import { ref } from 'vue'
-import { applyLeftPanRightRotate } from '@/utils/potreeOrbitMouseUtils.js'
+import {
+  applyLeftPanRightRotate,
+  applySurfaceAnchoredZoom,
+} from '@/utils/potreeOrbitMouseUtils.js'
 import { enablePotreeNavigationCube } from '@/utils/potreeNavigationCube.js'
 import {
   fitPointCloudNorth45,
   fitPointCloudTightCenter,
+  frameWorldBounds,
   stopStandardViewFlight,
 } from '@/utils/potreeViewFitUtils.js'
 import { EMPTY_CLOUD_HINT } from './processData.js'
@@ -110,9 +114,10 @@ async function probePotreeUrl(url) {
  * @param {object} options - 配置
  * @param {() => string} options.getPageType - 当前模块类型
  * @param {() => (Function|undefined)} options.getClearLayers - 卸载点云时清理图层
+ * @param {() => (object|null|undefined)} [options.getInitialFitBounds] - 默认聚焦包围盒
  * @returns {object} Viewer API
  */
-export function usePotreeViewer({ getPageType, getClearLayers }) {
+export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBounds }) {
   const cloudLoading = ref(false)
   const cloudReady = ref(false)
   const cloudEmptyHint = ref('')
@@ -224,8 +229,8 @@ export function usePotreeViewer({ getPageType, getClearLayers }) {
   }
 
   /**
-   * 拟合新点云视角：有记忆则恢复。道路朝西俯视并略拉近，
-   * 其余模块把注视点放在点云真实范围中心。
+   * 拟合新点云视角：有记忆则恢复；有业务聚焦范围（如钢筋）优先聚焦该范围，
+   * 道路朝西俯视并略拉近，其余模块把注视点放在点云真实范围中心。
    *
    * @returns {void}
    */
@@ -236,6 +241,11 @@ export function usePotreeViewer({ getPageType, getClearLayers }) {
     }
     requestAnimationFrame(() => {
       if (!viewer) return
+      const focusBounds = getInitialFitBounds?.()
+      if (focusBounds) {
+        frameWorldBounds(viewer, focusBounds)
+        return
+      }
       if (getPageType() === 'road') fitPointCloudNorth45(viewer)
       else fitPointCloudTightCenter(viewer)
     })
@@ -492,6 +502,7 @@ export function usePotreeViewer({ getPageType, getClearLayers }) {
     viewer.setBackground('none')
     viewer.scene.scene.background = null
     applyLeftPanRightRotate(viewer)
+    applySurfaceAnchoredZoom(viewer)
     enablePotreeNavigationCube(viewer, {
       onStandardView: driveMainCamera,
     })

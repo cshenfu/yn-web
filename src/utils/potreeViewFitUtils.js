@@ -86,7 +86,7 @@ function getPositionRangeBox(pointcloud) {
  * @param {object} viewer - Potree.Viewer 实例
  * @returns {{min: {x:number,y:number,z:number}, max: {x:number,y:number,z:number}}|null}
  */
-function getPointCloudWorldBox(viewer) {
+export function getPointCloudWorldBox(viewer) {
   const clouds = viewer?.scene?.pointclouds ?? []
   const boxes = clouds.map(getPositionRangeBox).filter(Boolean)
   if (boxes.length) {

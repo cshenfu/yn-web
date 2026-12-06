@@ -163,6 +163,7 @@ import { usePotreeViewer } from './usePotreeViewer.js'
 import { usePotreeMeasure } from './usePotreeMeasure.js'
 import { useIndicatorLayers } from './useIndicatorLayers.js'
 import { useModuleProcess } from './useModuleProcess.js'
+import { computeRebarBounds } from '@/utils/potreeRebarUtils.js'
 import { useMobileViewport } from '@/composables/useMobileViewport'
 import {
   releasePointCloudStage,
@@ -237,6 +238,9 @@ const clearBeforeCloudReload = () => {
 const viewerApi = usePotreeViewer({
   getPageType: () => currentPageType.value,
   getClearLayers: () => clearBeforeCloudReload,
+  getInitialFitBounds: () => computeRebarBounds(
+    dataGetters.getFoundationData()?.rebar?.geometry,
+  ),
 })
 
 const measureApi = usePotreeMeasure({

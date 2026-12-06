@@ -4,6 +4,7 @@ import { OrthographicCamera, Scene } from 'three'
 import {
   anchorPolyline,
   buildRebarLines,
+  computeRebarBounds,
   disposeRebarLines,
   highlightRebarSpec,
   hitTestRebarLines,
@@ -127,4 +128,15 @@ test('click anchor stays on the nearest point of the hit rebar', () => {
   assert.ok(Math.abs(hit.anchor.x - 7) < 0.25)
   assert.ok(Math.abs(hit.anchor.y) < 0.25)
   disposeRebarLines(handles, viewer)
+})
+
+test('computeRebarBounds spans all rebar polylines and ignores empty input', () => {
+  assert.equal(computeRebarBounds([]), null)
+  const bounds = computeRebarBounds([
+    { coordinates: [[648440, 2618500, 2587.8], [648464, 2618523, 2588.2]] },
+    { coordinates: [[[648445, 2618505, 2590.5], [648455, 2618515, 2590.9]]] },
+  ])
+  assert.ok(bounds)
+  assert.ok(Math.abs(bounds.min.x - (648440 - 0.026)) < 1e-6)
+  assert.ok(Math.abs(bounds.max.z - (2590.9 + 0.026)) < 1e-6)
 })

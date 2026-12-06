@@ -218,6 +218,25 @@ export function highlightRebarSpec(handles, spec, pickedLine = null) {
   return bounds
 }
 
+/**
+ * 计算全部钢筋折线的世界坐标包围盒，供默认取景聚焦。
+ *
+ * @param {Array<{coordinates: Array}>} [geometry=[]] - rebar.geometry
+ * @returns {THREE.Box3|null} 有效包围盒，无坐标时为 null
+ */
+export function computeRebarBounds(geometry = []) {
+  if (!Array.isArray(geometry) || !geometry.length) return null
+  const bounds = new THREE.Box3()
+  for (const item of geometry) {
+    for (const point of getWorldPoints(item)) {
+      bounds.expandByPoint(point)
+    }
+  }
+  if (bounds.isEmpty()) return null
+  bounds.expandByScalar(REBAR_TUBE_RADIUS)
+  return bounds
+}
+
 export const disposeRebarLines = (handles = [], viewer) => {
   for (const handle of handles) {
     if (handle?.group && viewer?.scene?.scene) {
