@@ -537,9 +537,9 @@ onMounted(() => {
   right: var(--hud-left);
   z-index: 560;
   box-sizing: border-box;
-  width: 620px;
-  height: 244px;
-  padding: 20px 16px 10px;
+  width: clamp(380px, 34vw, 480px);
+  height: auto;
+  padding: 16px 16px 10px;
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -583,7 +583,7 @@ onMounted(() => {
 }
 
 .progress-table {
-  width: 440px;
+  width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
@@ -618,16 +618,16 @@ onMounted(() => {
 .progress-table tbody tr:last-child td { border-bottom: none; }
 
 .progress-table th:nth-child(1),
-.progress-table td:nth-child(1) { width: 84px; }
+.progress-table td:nth-child(1) { width: 18%; }
 
 .progress-table th:nth-child(2),
-.progress-table td:nth-child(2) { width: 100px; }
+.progress-table td:nth-child(2) { width: 27%; }
 
 .progress-table th:nth-child(3),
-.progress-table td:nth-child(3) { width: 100px; }
+.progress-table td:nth-child(3) { width: 27%; }
 
 .progress-table th:nth-child(4),
-.progress-table td:nth-child(4) { width: 100px; }
+.progress-table td:nth-child(4) { width: 28%; }
 
 .progress-table td:last-child { white-space: normal; line-height: 17px; }
 
@@ -800,7 +800,26 @@ onMounted(() => {
   width: auto;
   height: auto;
   max-height: 34vh;
+  padding: 14px 12px 8px;
   overflow: auto;
+}
+
+.is-mobile .progress-table {
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.is-mobile .progress-table th {
+  height: 22px;
+}
+
+.is-mobile .progress-table td {
+  height: 30px;
+}
+
+.is-mobile .progress-close {
+  top: 8px;
+  right: 8px;
 }
 
 .is-mobile .tab-btn {
