@@ -153,6 +153,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import ModuleFilterBar from '@/components/module-filter-bar/index.vue'
 import SurveyMeasurementPopup from '@/components/survey-measurement-popup/index.vue'
 import SurveyPointListPanel from '@/components/survey-point-list-panel/index.vue'
@@ -164,6 +165,7 @@ import { usePotreeMeasure } from './usePotreeMeasure.js'
 import { useIndicatorLayers } from './useIndicatorLayers.js'
 import { useModuleProcess } from './useModuleProcess.js'
 import { computeRebarBounds } from '@/utils/potreeRebarUtils.js'
+import { ensurePotreeReady } from '@/utils/potreeResources.js'
 import { useMobileViewport } from '@/composables/useMobileViewport'
 import {
   releasePointCloudStage,
@@ -402,25 +404,69 @@ function exitCloudFullscreen() {
   releasePointCloudStage()
 }
 
+let isUnmounted = false
+let rotatePromptTimer = null
+let viewerInitPromise = null
+
+/**
+ * 等待 Potree 外部引擎就绪并创建主 Viewer；并发调用复用同一次初始化。
+ *
+ * @returns {Promise<boolean>} 主 Viewer 创建成功或已存在时为 true
+ */
+const ensureViewerReady = () => {
+  if (viewerApi.getViewer()) return Promise.resolve(true)
+  if (viewerInitPromise) return viewerInitPromise
+  viewerInitPromise = (async () => {
+    viewerApi.cloudLoading.value = true
+    try {
+      await ensurePotreeReady()
+      const el = document.getElementById('potree_render_area')
+      if (isUnmounted || !el?.isConnected) return false
+      viewerApi.createViewer(el)
+      viewerApi.cloudEmptyHint.value = ''
+      return true
+    } catch (err) {
+      console.error('[potree] 点云引擎加载失败', err)
+      if (!isUnmounted) {
+        viewerApi.cloudLoading.value = false
+        viewerApi.cloudEmptyHint.value = '点云引擎加载失败，请切换模块或刷新重试'
+        ElMessage.error('点云引擎加载失败，请重试')
+      }
+      return false
+    } finally {
+      viewerInitPromise = null
+    }
+  })()
+  return viewerInitPromise
+}
+
 onMounted(async () => {
-  const el = document.getElementById('potree_render_area')
-  window.setTimeout(showRotatePromptIfNeeded, 500)
+  rotatePromptTimer = window.setTimeout(showRotatePromptIfNeeded, 500)
   document.addEventListener('fullscreenchange', hideRotatePromptIfReady)
-  if (!el) return
-  viewerApi.createViewer(el)
+  const ready = await ensureViewerReady()
+  if (!ready || isUnmounted) return
   await enterCurrentModule()
 })
 
 watch(
   () => [route.fullPath, currentPageType.value],
   async () => {
-    if (!viewerApi.getViewer()) return
+    if (viewerInitPromise) return
+    if (!viewerApi.getViewer()) {
+      const ready = await ensureViewerReady()
+      if (!ready || isUnmounted) return
+    }
     await enterCurrentModule()
   },
   { flush: 'post' },
 )
 
 onUnmounted(() => {
+  isUnmounted = true
+  if (rotatePromptTimer !== null) {
+    window.clearTimeout(rotatePromptTimer)
+    rotatePromptTimer = null
+  }
   document.removeEventListener('fullscreenchange', hideRotatePromptIfReady)
   releasePointCloudStage()
   measureApi.dispose()

@@ -493,6 +493,7 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
    * @returns {void}
    */
   const createViewer = (el) => {
+    if (viewer) destroy()
     viewer = new Potree.Viewer(el)
     viewer.setEDLEnabled(true)
     viewer.setFOV(60)
@@ -522,8 +523,14 @@ export function usePotreeViewer({ getPageType, getClearLayers, getInitialFitBoun
       document.removeEventListener('visibilitychange', visibilityHandler)
       visibilityHandler = null
     }
-    stopStandardViewFlight(viewer)
-    viewer?.renderer?.dispose?.()
+    if (viewer) {
+      viewer.orbitControls?.stop?.()
+      stopStandardViewFlight(viewer)
+      viewer.pause?.()
+      viewer.renderer?.setAnimationLoop?.(null)
+      viewer.renderer?.dispose?.()
+      if (window.__potreeViewer === viewer) window.__potreeViewer = null
+    }
     viewer = null
   }
 
