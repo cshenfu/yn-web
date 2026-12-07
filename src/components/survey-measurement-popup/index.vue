@@ -809,7 +809,10 @@ function buildAreaSummary(stats, sampleName) {
     rows: filterQualificationRows([
       {
         label: '建筑面积',
-        scan: formatWithUnit(stats?.surveypointArea, areaUnit),
+        scan: formatWithUnit(
+          stats?.measurement ?? stats?.surveypointArea,
+          areaUnit,
+        ),
         design: formatWithUnit(stats?.designValue, areaUnit),
       },
       {
