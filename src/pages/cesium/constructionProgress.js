@@ -47,9 +47,6 @@ function readConstructionItems(data) {
 function buildDomainRow(domain, items, overview) {
   const group = items.filter((item) => Number(item?.dataType) === domain.dataType)
   const progress = overview?.progressPercent
-  const total = formatMetric(overview?.totalValue, domain, overview?.unitDesc)
-  const completed = formatMetric(overview?.completedValue, domain, overview?.unitDesc)
-  const doing = formatMetric(overview?.inProgressCount, domain, overview?.unitDesc)
   const progressValue = progress == null || progress === '' ? '--' : `${progress}%`
 
   return {
@@ -57,23 +54,8 @@ function buildDomainRow(domain, items, overview) {
     label: domain.label,
     startDate: earliestStart(group) || '--',
     endDate: categoryFinish(group) || '--',
-    progressText: `总量 ${total}  已完工 ${completed}  施工中 ${doing}  进度 ${progressValue}`,
-    tone: resolveProgressTone(group, progress),
+    progressText: progressValue,
   }
-}
-
-/**
- * 按概要卡片的单位规则格式化指标。
- *
- * @param {number|string|null|undefined} value - 指标值
- * @param {object} domain - 工程定义
- * @param {string|null|undefined} unitDesc - 接口返回单位
- * @returns {string} 数值和单位
- */
-function formatMetric(value, domain, unitDesc) {
-  if (value == null || value === '') return '--'
-  const unit = unitDesc || domain.defaultUnit
-  return `${value}${domain.prefixUnit ? `/${unit}` : unit}`
 }
 
 /**
@@ -108,27 +90,6 @@ function categoryFinish(group) {
   if (!group.length || !group.every((item) => readStatus(item) === STATUS_DONE)) return ''
   const dates = group.map((item) => toDateKey(item?.finishConstructionTime)).filter(Boolean).sort()
   return dates[dates.length - 1] || ''
-}
-
-/**
- * 根据概要卡片的整体进度确定状态色，缺少概要进度时回退到施工明细状态。
- *
- * @param {Array<object>} group - 同一数据类型的明细
- * @param {number|string|null|undefined} progress - 概要进度
- * @returns {'pending'|'doing'|'done'} 进度颜色
- */
-function resolveProgressTone(group, progress) {
-  if (progress != null && progress !== '' && Number.isFinite(Number(progress))) {
-    const value = Number(progress)
-    if (value >= 100) return 'done'
-    if (value > 0) return 'doing'
-    return 'pending'
-  }
-  if (!group.length) return 'pending'
-  const statuses = group.map(readStatus)
-  if (statuses.every((status) => status === STATUS_DONE)) return 'done'
-  if (statuses.every((status) => status === STATUS_PENDING)) return 'pending'
-  return 'doing'
 }
 
 /**
