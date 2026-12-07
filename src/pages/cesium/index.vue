@@ -163,7 +163,8 @@ watch(summaryIndex, async () => {
 })
 
 watch(activeTab, (tab) => {
-  if (tab === 'progress' && isMobile.value) progressSummaryOpen.value = true
+  // 进入施工进度页时默认展示右上角施工情况面板，用户仍可通过关闭按钮收起
+  if (tab === 'progress') progressSummaryOpen.value = true
 })
 
 onMounted(() => {
