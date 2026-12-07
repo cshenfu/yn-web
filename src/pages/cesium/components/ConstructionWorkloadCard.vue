@@ -54,13 +54,14 @@ const displayDate = computed(() => {
 <style scoped>
 .workload-card {
   position: fixed;
-  top: calc(var(--vis-header-height, 56px) + var(--overview-band, 64px));
+  top: auto;
   right: 16px;
+  bottom: 92px;
   z-index: 565;
   display: flex;
   flex-direction: column;
   width: min(300px, calc(100vw - 32px));
-  max-height: calc(100vh - var(--vis-header-height, 56px) - 154px);
+  max-height: calc(100vh - 180px);
   overflow: hidden;
   border: 1px solid rgba(70, 140, 230, 0.28);
   border-radius: 14px;
@@ -166,6 +167,7 @@ const displayDate = computed(() => {
   .workload-card {
     top: calc(var(--vis-header-height, 56px) + 58px);
     right: 10px;
+    bottom: auto;
     width: min(270px, calc(100vw - 20px));
     max-height: 32vh;
     border-radius: 12px;
