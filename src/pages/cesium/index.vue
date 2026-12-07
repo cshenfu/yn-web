@@ -53,7 +53,9 @@ const layerMapAdapter = {
 
 const projectId = computed(() => String(route.query.projectId || ''))
 
-const progressTableRows = computed(() => buildConstructionProgressRows(constructionData.value))
+const progressTableRows = computed(() =>
+  buildConstructionProgressRows(constructionData.value, overviewData.value?.constructionOverview),
+)
 
 /**
  * 拉取数据总览面板数据。不创建、不销毁、不操作地图。
@@ -330,8 +332,8 @@ onMounted(() => {
               <tr>
                 <th>工程</th>
                 <th>施工开始</th>
-                <th>施工结束</th>
-                <th>施工进度</th>
+                <th>施工完成</th>
+                <th>目前进度</th>
               </tr>
             </thead>
             <tbody>
@@ -339,7 +341,7 @@ onMounted(() => {
                 <td>{{ row.label }}</td>
                 <td>{{ row.startDate }}</td>
                 <td>{{ row.endDate }}</td>
-                <td :class="['pct', `pct--${row.tone}`]">{{ row.percentText }}</td>
+                <td :class="['pct', `pct--${row.tone}`]">{{ row.progressText }}</td>
               </tr>
             </tbody>
           </table>
@@ -548,9 +550,9 @@ onMounted(() => {
   right: var(--hud-left);
   z-index: 560;
   box-sizing: border-box;
-  width: 394px;
-  height: 224px;
-  padding: 20px 16px 0;
+  width: 620px;
+  height: 244px;
+  padding: 20px 16px 10px;
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -594,7 +596,7 @@ onMounted(() => {
   align-items: center;
   gap: 18px;
   height: 16px;
-  margin-bottom: 30px;
+  margin-bottom: 18px;
   flex-shrink: 0;
   color: #000;
   font-size: 12px;
@@ -656,13 +658,15 @@ onMounted(() => {
 .progress-table tbody tr:last-child td { border-bottom: none; }
 
 .progress-table th:nth-child(1),
-.progress-table td:nth-child(1) { width: 101px; }
+.progress-table td:nth-child(1) { width: 84px; }
 
 .progress-table th:nth-child(2),
-.progress-table td:nth-child(2) { width: 105px; }
+.progress-table td:nth-child(2) { width: 100px; }
 
 .progress-table th:nth-child(3),
-.progress-table td:nth-child(3) { width: 108px; }
+.progress-table td:nth-child(3) { width: 100px; }
+
+.progress-table td:last-child { white-space: normal; line-height: 17px; }
 
 .progress-table th:last-child,
 .progress-table td:last-child { text-align: right; }
@@ -835,7 +839,7 @@ onMounted(() => {
   left: 12px;
   width: auto;
   height: auto;
-  max-height: 28vh;
+  max-height: 34vh;
   overflow: auto;
 }
 
