@@ -146,6 +146,37 @@
       <button
         type="button"
         class="mf-measure__btn"
+        :class="{ 'mf-measure__btn--active': measureMode === 'point' }"
+        :aria-pressed="measureMode === 'point'"
+        :disabled="measureDisabled"
+        :title="measureMode === 'point' ? '取消测坐标' : '坐标测量'"
+        @click="onMeasureToggle('point')"
+      >
+        <span class="mf-measure__chip">
+          <svg class="mf-measure__icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle
+              cx="8"
+              cy="8"
+              r="4.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.35"
+            />
+            <path
+              d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.35"
+              stroke-linecap="round"
+            />
+            <circle cx="8" cy="8" r="1.3" fill="currentColor" />
+          </svg>
+          坐标
+        </span>
+      </button>
+      <button
+        type="button"
+        class="mf-measure__btn"
         :disabled="!hasMeasurements && !measureMode"
         title="清除全部测量"
         @click="$emit('clear-measure')"
@@ -256,9 +287,9 @@ const stepPointPixelSize = (delta) => {
 }
 
 /**
- * 切换长度或面积测量；禁用时忽略，移动端触发后顺带收起抽屉。
+ * 切换长度、面积或坐标测量；禁用时忽略，移动端触发后顺带收起抽屉。
  *
- * @param {'distance'|'area'} mode - 测量模式
+ * @param {'distance'|'area'|'point'} mode - 测量模式
  * @returns {void}
  */
 const onMeasureToggle = (mode) => {
