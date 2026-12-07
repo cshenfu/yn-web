@@ -544,7 +544,8 @@ onMounted(() => {
   flex-direction: column;
   pointer-events: auto;
   overflow: hidden;
-  border-radius: 4px;
+  border: 1px solid rgba(70, 140, 230, 0.28);
+  border-radius: 18px;
   color: #000;
   font-family: 'PingFang SC', 'PingFangSC', 'Microsoft YaHei', sans-serif;
   background: linear-gradient(
@@ -552,7 +553,10 @@ onMounted(() => {
     rgba(225, 239, 255, 0.85) 0%,
     rgba(159, 202, 253, 0.92) 100%
   );
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 12px 32px rgba(18, 70, 150, 0.22);
   backdrop-filter: blur(13.59px);
 }
 
@@ -579,7 +583,7 @@ onMounted(() => {
 }
 
 .progress-table {
-  width: 100%;
+  width: 440px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 12px;
@@ -621,6 +625,9 @@ onMounted(() => {
 
 .progress-table th:nth-child(3),
 .progress-table td:nth-child(3) { width: 100px; }
+
+.progress-table th:nth-child(4),
+.progress-table td:nth-child(4) { width: 100px; }
 
 .progress-table td:last-child { white-space: normal; line-height: 17px; }
 
