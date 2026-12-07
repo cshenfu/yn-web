@@ -1,23 +1,26 @@
 /** 施工明细 dataType：1 道路、2 风机基础、3 吊装平台、4 升压站建筑物。 */
 const PROGRESS_DOMAINS = [
-  { key: 'road', label: '道路', dataType: 1 },
-  { key: 'turbine', label: '风机基础', dataType: 2 },
-  { key: 'hoist', label: '吊装平台', dataType: 3 },
-  { key: 'substation', label: '升压站', dataType: 4 },
+  { key: 'road', label: '道路', dataType: 1, defaultUnit: 'km', prefixUnit: false },
+  { key: 'turbine', label: '风机基础', dataType: 2, defaultUnit: '基', prefixUnit: true },
+  { key: 'hoistPlatform', label: '吊装平台', dataType: 3, defaultUnit: '套', prefixUnit: true },
+  { key: 'substation', label: '升压站', dataType: 4, defaultUnit: '个', prefixUnit: true },
 ]
 
 const STATUS_PENDING = 0
 const STATUS_DONE = 2
 
 /**
- * 把施工明细汇总成进度表四行。
+ * 以数据概要的项目施工情况作为统计数据源，施工明细仅补充开工/完工时间。
  *
- * @param {Array<object>|object|null|undefined} data - 明细数组，或带 list/records 的包装
- * @returns {Array<object>} 道路、风机基础、吊装平台、升压站各一行
+ * @param {Array<object>|object|null|undefined} data - 施工明细接口数据
+ * @param {object|null|undefined} constructionOverview - summary 接口 constructionOverview
+ * @returns {Array<object>} 四类工程的完整施工情况
  */
-export function buildConstructionProgressRows(data) {
+export function buildConstructionProgressRows(data, constructionOverview) {
   const items = readConstructionItems(data)
-  return PROGRESS_DOMAINS.map((domain) => buildDomainRow(domain, items))
+  return PROGRESS_DOMAINS.map((domain) =>
+    buildDomainRow(domain, items, constructionOverview?.[domain.key]),
+  )
 }
 
 /**
@@ -34,51 +37,43 @@ function readConstructionItems(data) {
 }
 
 /**
- * 汇总一种工程的开工、完工和进度。
+ * 汇总一种工程的时间，并原样复用项目施工情况中的统计指标。
  *
- * @param {{key: string, label: string, dataType: number}} domain - 工程定义
+ * @param {object} domain - 工程定义
  * @param {Array<object>} items - 全部施工明细
+ * @param {object|null|undefined} overview - summary 中该工程的统计数据
  * @returns {object} 表格行
  */
-function buildDomainRow(domain, items) {
+function buildDomainRow(domain, items, overview) {
   const group = items.filter((item) => Number(item?.dataType) === domain.dataType)
-  if (!group.length) return emptyProgressRow(domain)
+  const progress = overview?.progressPercent
+  const total = formatMetric(overview?.totalValue, domain, overview?.unitDesc)
+  const completed = formatMetric(overview?.completedValue, domain, overview?.unitDesc)
+  const doing = formatMetric(overview?.inProgressCount, domain, overview?.unitDesc)
+  const progressValue = progress == null || progress === '' ? '--' : `${progress}%`
+
   return {
     key: domain.key,
     label: domain.label,
     startDate: earliestStart(group) || '--',
     endDate: categoryFinish(group) || '--',
-    percentText: formatPercentText(summarizePercent(group)),
-    tone: resolveProgressTone(group),
+    progressText: `总量 ${total}  已完工 ${completed}  施工中 ${doing}  进度 ${progressValue}`,
+    tone: resolveProgressTone(group, progress),
   }
 }
 
 /**
- * 没有明细时的空行。
+ * 按概要卡片的单位规则格式化指标。
  *
- * @param {{key: string, label: string}} domain - 工程定义
- * @returns {object} 日期和进度均为 -- 的表格行
+ * @param {number|string|null|undefined} value - 指标值
+ * @param {object} domain - 工程定义
+ * @param {string|null|undefined} unitDesc - 接口返回单位
+ * @returns {string} 数值和单位
  */
-function emptyProgressRow(domain) {
-  return {
-    key: domain.key,
-    label: domain.label,
-    startDate: '--',
-    endDate: '--',
-    percentText: '--',
-    tone: 'pending',
-  }
-}
-
-/**
- * 计算一类工程的进度：完工条数除以总条数。
- *
- * @param {Array<object>} group - 同一数据类型的明细
- * @returns {number} 0–100 的进度
- */
-function summarizePercent(group) {
-  const doneCount = group.filter((item) => readStatus(item) === STATUS_DONE).length
-  return (doneCount / group.length) * 100
+function formatMetric(value, domain, unitDesc) {
+  if (value == null || value === '') return '--'
+  const unit = unitDesc || domain.defaultUnit
+  return `${value}${domain.prefixUnit ? `/${unit}` : unit}`
 }
 
 /**
@@ -99,10 +94,7 @@ function readStatus(item) {
  * @returns {string} YYYY-MM-DD，没有开工时间时为空串
  */
 function earliestStart(group) {
-  const dates = group
-    .map((item) => toDateKey(item?.startConstructionTime))
-    .filter(Boolean)
-    .sort()
+  const dates = group.map((item) => toDateKey(item?.startConstructionTime)).filter(Boolean).sort()
   return dates[0] || ''
 }
 
@@ -113,38 +105,30 @@ function earliestStart(group) {
  * @returns {string} YYYY-MM-DD，未全部完工或没有完成时间时为空串
  */
 function categoryFinish(group) {
-  const allDone = group.every((item) => readStatus(item) === STATUS_DONE)
-  if (!allDone) return ''
-  const dates = group
-    .map((item) => toDateKey(item?.finishConstructionTime))
-    .filter(Boolean)
-    .sort()
+  if (!group.length || !group.every((item) => readStatus(item) === STATUS_DONE)) return ''
+  const dates = group.map((item) => toDateKey(item?.finishConstructionTime)).filter(Boolean).sort()
   return dates[dates.length - 1] || ''
 }
 
 /**
- * 按状态区分待启动、施工中、已完工。
+ * 根据概要卡片的整体进度确定状态色，缺少概要进度时回退到施工明细状态。
  *
  * @param {Array<object>} group - 同一数据类型的明细
+ * @param {number|string|null|undefined} progress - 概要进度
  * @returns {'pending'|'doing'|'done'} 进度颜色
  */
-function resolveProgressTone(group) {
+function resolveProgressTone(group, progress) {
+  if (progress != null && progress !== '' && Number.isFinite(Number(progress))) {
+    const value = Number(progress)
+    if (value >= 100) return 'done'
+    if (value > 0) return 'doing'
+    return 'pending'
+  }
+  if (!group.length) return 'pending'
   const statuses = group.map(readStatus)
   if (statuses.every((status) => status === STATUS_DONE)) return 'done'
   if (statuses.every((status) => status === STATUS_PENDING)) return 'pending'
   return 'doing'
-}
-
-/**
- * 格式化进度百分比。
- *
- * @param {number} percent - 进度百分比
- * @returns {string} 如 90% 或 75.5%
- */
-function formatPercentText(percent) {
-  const rounded = Math.round(percent * 10) / 10
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-  return `${text}%`
 }
 
 /**
@@ -169,7 +153,5 @@ function toDateKey(value) {
 function formatDateParts(value) {
   const [year, month, day] = value
   if (!Number.isFinite(Number(year))) return ''
-  const monthText = String(month).padStart(2, '0')
-  const dayText = String(day).padStart(2, '0')
-  return `${year}-${monthText}-${dayText}`
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
