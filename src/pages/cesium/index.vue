@@ -314,20 +314,6 @@ onMounted(() => {
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
-          <div class="progress-legend">
-            <span class="legend-item">
-              <span class="legend-mark legend-mark--pending"></span>
-              <span>待启动</span>
-            </span>
-            <span class="legend-item">
-              <span class="legend-mark legend-mark--doing"></span>
-              <span>施工中</span>
-            </span>
-            <span class="legend-item">
-              <span class="legend-mark legend-mark--done"></span>
-              <span>已完工</span>
-            </span>
-          </div>
           <table class="progress-table">
             <thead>
               <tr>
@@ -342,7 +328,7 @@ onMounted(() => {
                 <td>{{ row.label }}</td>
                 <td>{{ row.startDate }}</td>
                 <td>{{ row.endDate }}</td>
-                <td :class="['pct', `pct--${row.tone}`]">{{ row.progressText }}</td>
+                <td class="pct">{{ row.progressText }}</td>
               </tr>
             </tbody>
           </table>
@@ -592,37 +578,6 @@ onMounted(() => {
   color: #1169F5;
 }
 
-.progress-legend {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  height: 16px;
-  margin-bottom: 18px;
-  flex-shrink: 0;
-  color: #000;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16px;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.legend-mark {
-  width: 10px;
-  height: 3px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.legend-mark--pending { background: #c4c4c4; }
-.legend-mark--doing { background: #FFBE0D; }
-.legend-mark--done { background: #2FFC00; }
-
 .progress-table {
   width: 100%;
   border-collapse: collapse;
@@ -642,18 +597,18 @@ onMounted(() => {
 
 .progress-table th {
   height: 18px;
-  color: #3a4553;
+  color: #000;
 }
 
 .progress-table td {
   height: 32px;
-  color: #39434e;
+  color: #000;
   border-bottom: 1px solid rgba(57, 67, 78, 0.12);
   font-variant-numeric: tabular-nums;
 }
 
 .progress-table td:first-child {
-  color: #39434e;
+  color: #000;
   font-weight: 500;
 }
 .progress-table tbody tr:last-child td { border-bottom: none; }
@@ -672,10 +627,7 @@ onMounted(() => {
 .progress-table th:last-child,
 .progress-table td:last-child { text-align: right; }
 
-.progress-table td.pct { font-weight: 600; }
-.progress-table td.pct--pending { color: #6b727a; }
-.progress-table td.pct--doing { color: #FFBE0D; }
-.progress-table td.pct--done { color: #2FFC00; }
+.progress-table td.pct { color: #000; font-weight: 600; }
 
 .fade-enter-active,
 .fade-leave-active { transition: opacity 0.2s; }
