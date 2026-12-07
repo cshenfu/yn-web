@@ -65,6 +65,7 @@ import {
 
 const SUMMARY_CODE_MAP = {
   earthwork: 'earthwork_volume',
+  platform_area: 'platform_area',
   building_area: 'building_area',
   retaining_wall: 'retaining_wall',
   wall_length: 'wall_length',
@@ -1087,6 +1088,8 @@ export function useIndicatorLayers(options) {
       const earthData = buildEarthworkData(getGroupedData())
       if (earthData?.cutFillZones?.length) loadEarthworkMeshes(earthData.cutFillZones)
       showSummaryCard('earthwork')
+    } else if (val === 'platform_area') {
+      showSummaryCard('platform_area')
     } else if (val === 'dimension') {
       loadDimensionLayer()
       showSummaryCard('dimension')

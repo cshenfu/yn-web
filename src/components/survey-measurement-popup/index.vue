@@ -276,6 +276,7 @@ import {
   filterQualificationRows,
 } from '@/utils/potreeIndicatorCardConfig.js'
 import { buildRebarSummary, rebarBarPopupContent } from '@/utils/rebarCardSummary.js'
+import { resolvePlatformAreaComparison } from '@/utils/platformAreaCard.js'
 
 const SURVEY_INDICATORS = new Set([
   'road_width',
@@ -448,6 +449,9 @@ const summaryModel = computed(() => {
   if (isSurveyPoint.value) return null
   if (props.indicator === 'earthwork') {
     return buildEarthworkSummary(props.stats, props.sampleName, props.processCode)
+  }
+  if (props.indicator === 'platform_area') {
+    return buildPlatformAreaSummary(props.stats, props.sampleName)
   }
   if (props.indicator === 'dimension' || props.indicator === 'foundation_dimension') {
     return buildDimensionSummary(props.stats, props.sampleName)
@@ -696,6 +700,41 @@ function buildEarthworkSummary(stats, sampleName, processCode) {
         tone: passed ? 'pass' : 'fail',
       },
     ]),
+  }
+}
+
+/**
+ * 组装面积尺寸白卡：扫描面积、设计面积和偏差。
+ *
+ * @param {object|null} stats - 对比指标
+ * @param {string} sampleName - 采样列文案
+ * @returns {object} 白卡模型
+ */
+function buildPlatformAreaSummary(stats, sampleName) {
+  const area = resolvePlatformAreaComparison(stats)
+  const failed = stats?.surveypointStatus === '不合格'
+    || stats?.surveypointStatus === '不通过'
+  const positive = area.deviation != null && area.deviation >= 0
+  const deviationText = area.deviation == null
+    ? '-'
+    : `${positive ? '+' : ''}${formatWithUnit(area.deviation, area.unit)}`
+  return {
+    title: '面积尺寸',
+    sample: sampleName || '-',
+    failed,
+    rows: [
+      {
+        label: '面积',
+        scan: formatWithUnit(area.scan, area.unit),
+        design: formatWithUnit(area.design, area.unit),
+      },
+      {
+        label: '偏差',
+        scan: deviationText,
+        merged: true,
+        tone: failed ? 'fail' : undefined,
+      },
+    ],
   }
 }
 

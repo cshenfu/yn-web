@@ -34,6 +34,7 @@ export const INDICATOR_CODE_TO_OPTION = {
   center_offset: { label: '长度', value: 'center_offset' },
   path_offset: { label: '路径偏移', value: 'path_offset' },
   earthwork_volume: { label: '土石方', value: 'earthwork' },
+  platform_area: { label: '面积尺寸', value: 'platform_area' },
   struct_dim: { label: '基坑尺寸', value: 'dimension' },
   rebar: { label: '钢筋质量', value: 'rebar' },
   building_area: { label: '建筑面积', value: 'building_area' },
