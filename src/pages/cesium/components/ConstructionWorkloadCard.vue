@@ -4,6 +4,7 @@ import { computed } from 'vue'
 const props = defineProps({
   date: { type: String, default: '' },
   dimensions: { type: Array, default: () => [] },
+  position: { type: Object, default: () => ({ left: 0, top: 0 }) },
 })
 
 const DOMAIN_ORDER = [
@@ -19,6 +20,11 @@ const groups = computed(() => DOMAIN_ORDER.map((domain) => {
   return { ...domain, items }
 }))
 
+const anchorStyle = computed(() => ({
+  '--anchor-left': `${Number(props.position?.left) || 0}px`,
+  top: `${Number(props.position?.top) || 0}px`,
+}))
+
 const displayDate = computed(() => {
   if (!props.date) return '日期待加载'
   const matched = props.date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -27,7 +33,7 @@ const displayDate = computed(() => {
 </script>
 
 <template>
-  <section class="workload-card" aria-label="施工工作量">
+  <section class="workload-card" :style="anchorStyle" aria-label="施工工作量">
     <header class="workload-head">
       <div class="workload-date">{{ displayDate }}</div>
       <span class="workload-tag">最新累计</span>
@@ -54,9 +60,9 @@ const displayDate = computed(() => {
 <style scoped>
 .workload-card {
   position: fixed;
-  top: auto;
-  right: 16px;
-  bottom: 92px;
+  top: 0;
+  left: min(max(150px, var(--anchor-left)), calc(100vw - 150px));
+  transform: translate(-50%, calc(-100% - 12px));
   z-index: 565;
   display: flex;
   flex-direction: column;
@@ -165,9 +171,8 @@ const displayDate = computed(() => {
 }
 @media (max-width: 640px) {
   .workload-card {
-    top: calc(var(--vis-header-height, 56px) + 58px);
-    right: 10px;
-    bottom: auto;
+    left: min(max(135px, var(--anchor-left)), calc(100vw - 135px));
+    transform: translate(-50%, calc(-100% - 8px));
     width: min(270px, calc(100vw - 20px));
     max-height: 32vh;
     border-radius: 12px;
