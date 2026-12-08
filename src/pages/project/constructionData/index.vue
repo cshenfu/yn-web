@@ -400,23 +400,23 @@ const fetchFileTitleMeta = async (baseName, fileType) => {
 
 /**
  * 判断升压站进度数据是否属于 S07 类型。
- * S07 类型必须与基础文件一起上传对应的 _路面.dxf 文件。
- *
- * @param {object} item - 当前上传项配置
- * @param {string} baseName - 主文件名（不含扩展名）
- * @returns {boolean}
  */
-const needsSubstationPavementDxf = (item, baseName) => {
+const isSubstationS07 = (item, baseName) => {
   return item.key === 'progress.substation.pointCloud'
     && String(baseName || '').startsWith('S07')
 }
 
 /**
- * 校验 S07 升压站数据必须一次上传两个基础文件和一个路面 DXF 文件。
- *
- * @param {string} baseName - 主文件名（不含扩展名）
- * @param {File[]} files - 用户选择的文件
- * @returns {boolean}
+ * 第十六位按从 1 开始计数，对应 JavaScript 下标 15。
+ * 只有 S07 且第十六位为 1，才需要额外上传 _路面.dxf。
+ */
+const needsSubstationPavementDxf = (item, baseName) => {
+  return isSubstationS07(item, baseName)
+    && String(baseName || '')[15] === '1'
+}
+
+/**
+ * 校验 S07 且第十六位为 1：必须上传 .las、.dxf、_路面.dxf 三个文件。
  */
 const validateSubstationPavementFiles = (baseName, files) => {
   const actualNames = files.map(file => file.name)
@@ -429,8 +429,23 @@ const validateSubstationPavementFiles = (baseName, files) => {
   if (ok) return true
 
   ElMessage.error(
-    `S07 升压站数据必须一次性选择 3 个文件：${baseName}.las、`
-    + `${baseName}.dxf、${baseName}_路面.dxf，缺少或文件名称不匹配时不能上传`
+    `该 S07 升压站数据第十六位为 1，必须一次性选择 3 个文件：${baseName}.las、`
+    + `${baseName}.dxf、${baseName}_路面.dxf`
+  )
+  return false
+}
+
+/**
+ * 校验 S07 且第十六位不为 1：只允许上传 .las 和 .dxf 两个基础文件。
+ */
+const validateSubstationBaseFiles = (baseName, files) => {
+  const actualNames = files.map(file => file.name)
+  const expected = [`${baseName}.las`, `${baseName}.dxf`]
+  const ok = files.length === 2 && expected.every(name => actualNames.includes(name))
+  if (ok) return true
+
+  ElMessage.error(
+    `该 S07 升压站数据第十六位不是 1，只能上传两个基础文件：${baseName}.las、${baseName}.dxf，不能上传 _路面.dxf`
   )
   return false
 }
@@ -519,9 +534,12 @@ const validateSelectedFiles = async (item, files) => {
   }
   const { baseName, baseNames } = getPrimaryBaseName(files)
 
-  // 升压站进度数据：文件名以 S07 开头时，必须同时上传两个基础文件和 _路面.dxf。
-  if (needsSubstationPavementDxf(item, baseName)) {
-    return validateSubstationPavementFiles(baseName, files) ? baseName : null
+  // 升压站 S07 数据按文件名第十六位分流。
+  if (isSubstationS07(item, baseName)) {
+    if (needsSubstationPavementDxf(item, baseName)) {
+      return validateSubstationPavementFiles(baseName, files) ? baseName : null
+    }
+    return validateSubstationBaseFiles(baseName, files) ? baseName : null
   }
 
   let statusName = ''
