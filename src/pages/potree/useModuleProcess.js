@@ -255,13 +255,67 @@ export function useModuleProcess(options) {
     return options.filter((item) => !hiddenList.includes(item.value))
   })
 
+  // 道路工程需要始终提供的三类附加工序。已有项保留原值，缺失项再补充。
+  const REQUIRED_ROAD_PROCESSES = ['挡墙', '边沟', '涵洞']
+  const roadProcessCodeMap = ref({})
+
+  const findRoadProcessCode = (processName) => {
+    // 优先使用设计工序枚举接口提供的权威编码。
+    const enumCode = roadProcessCodeMap.value[processName]
+    if (enumCode != null && enumCode !== '') return enumCode
+
+    // 兼容施工任务列表中其他道路已经返回该工序的情况。
+    const roadList = Array.isArray(existTaskData.value?.roadList)
+      ? existTaskData.value.roadList
+      : []
+    for (const road of roadList) {
+      const step = (road?.processList ?? []).find((item) =>
+        String(item?.name ?? '').trim() === processName
+        && item?.code != null
+        && item.code !== '',
+      )
+      if (step) return step.code
+    }
+
+    // 最后尝试使用当前道路设计接口已返回的 constructionSequence。
+    const sequence = roadTypeResponseCache.get(String(selectedEntity.value ?? '').trim())
+      ?.data?.constructionSequence
+    const matched = Array.isArray(sequence)
+      ? sequence.find((item) => String(item?.step ?? '').trim() === processName)
+      : null
+    return matched?.roadProcessCode ?? null
+  }
+
   const processOptions = computed(() => {
     if (!selectedEntity.value) return []
-    return buildTaskProcessOptions(
+
+    const options = buildTaskProcessOptions(
       existTaskData.value,
       currentPageType.value,
       selectedEntity.value,
     )
+    if (currentPageType.value !== 'road') return options
+
+    const labels = new Set(options.map((item) => String(item.label ?? '').trim()))
+    const additions = []
+
+    REQUIRED_ROAD_PROCESSES.forEach((name) => {
+      if (labels.has(name)) return
+
+      const code = findRoadProcessCode(name)
+      if (code == null || code === '') {
+        console.warn(`[道路工序补充] 未能获取“${name}”的工序编码，暂不添加`, {
+          roadName: selectedEntity.value,
+          roadProcessCodeMap: roadProcessCodeMap.value,
+        })
+        return
+      }
+
+      additions.push({ label: name, value: code })
+      labels.add(name)
+    })
+
+    return [...options, ...additions]
   })
 
   /**
@@ -768,6 +822,25 @@ export function useModuleProcess(options) {
   const loadModuleMeta = async () => {
     await loadExistTaskData()
     if (currentPageType.value === 'road') {
+      // 读取道路工序枚举，确保挡墙 / 边沟 / 涵洞即使不在当前道路任务列表中，
+      // 也能取得合法的 process code 并补充到工序下拉框。
+      try {
+        const enumResponse = await projectApi.queryProcessCodeByDesignType(1)
+        const raw = typeof enumResponse?.data === 'string'
+          ? JSON.parse(enumResponse.data)
+          : enumResponse?.data
+        const codeMap = {}
+        Object.entries(raw ?? {}).forEach(([code, name]) => {
+          const numericCode = Number(code)
+          if (name && Number.isFinite(numericCode)) codeMap[String(name).trim()] = numericCode
+        })
+        roadProcessCodeMap.value = codeMap
+        console.log('[道路工序补充] 道路工序编码映射：', codeMap)
+      } catch (error) {
+        roadProcessCodeMap.value = {}
+        console.warn('[道路工序补充] 获取道路工序编码失败，将尝试从现有道路任务中匹配', error)
+      }
+
       try {
         const response = await projectApi.getRoadDetail(route.query.projectId)
         roadDesignDetail = response?.data ?? null
@@ -779,6 +852,7 @@ export function useModuleProcess(options) {
     } else {
       roadDesignDetail = null
       roadTypeResponseCache.clear()
+      roadProcessCodeMap.value = {}
     }
   }
 
