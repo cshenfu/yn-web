@@ -840,9 +840,43 @@ function buildPolygonGeometry(ring, origin) {
          labelScale: options?.labelScale ?? 1,
        },
        )
-       if (obj) objects.push(obj)
+       if (obj) {
+         obj.feature = feature
+         obj.mesh.userData.overlayFeature = feature
+         objects.push(obj)
+       }
      }
    }
+
+   // 仅在调用方提供点击回调时绑定拾取，避免影响其他面片图层。
+   if (typeof options?.onFeatureClick === 'function'
+     || typeof options?.onFeatureMiss === 'function') {
+     const canvas = viewer.renderer?.domElement
+     if (canvas) {
+       const raycaster = new THREE.Raycaster()
+       const pointer = new THREE.Vector2()
+       const onClick = (event) => {
+         const rect = canvas.getBoundingClientRect()
+         if (!rect.width || !rect.height) return
+         pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+         pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+         const camera = viewer.scene?.getActiveCamera?.() ?? viewer.scene?.camera
+         if (!camera) return
+         camera.updateMatrixWorld?.(true)
+         raycaster.setFromCamera(pointer, camera)
+         const targets = objects.map((item) => item.mesh).filter(Boolean)
+         const hit = raycaster.intersectObjects(targets, false)[0]
+         const feature = hit?.object?.userData?.overlayFeature
+         if (feature) options.onFeatureClick?.(feature, event.clientX, event.clientY)
+         else options.onFeatureMiss?.(event)
+       }
+       canvas.addEventListener('click', onClick)
+       objects.clickBinding = {
+         unbind() { canvas.removeEventListener('click', onClick) },
+       }
+     }
+   }
+
    _startRenderLoop(viewer)
    return objects
  }
@@ -854,6 +888,8 @@ function buildPolygonGeometry(ring, origin) {
   */
  export function disposePathOffsetMeshes(objects, _viewer) {
    if (!Array.isArray(objects)) return
+   objects.clickBinding?.unbind?.()
+   objects.clickBinding = null
    for (const { mesh, geometry, material, labelMesh, labelGeo, labelMat, labelTex } of objects) {
      _overlayScene?.remove(mesh)
      geometry?.dispose()
