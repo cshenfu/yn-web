@@ -254,27 +254,36 @@ function resolveGeometryType(code, geomType, coordinates) {
 }
 
 /**
- * 围墙接口将闭合边界以 Polygon ring 形式返回；前端只取 XY，
- * 转为 LineString，并确保末点与首点相同，不使用接口中的 Z。
+ * 围墙接口将闭合边界以 Polygon/MultiPolygon ring 形式返回；
+ * 转为 LineString 时保留每个坐标维度（包括后端提供的 Z），
+ * 并确保末点与首点完全一致。
  *
  * @param {Array} coordinates - Polygon/MultiPolygon 坐标
- * @returns {number[][]} 闭合的二维坐标
+ * @returns {number[][]} 闭合的三维（或原始维度）坐标
  */
 function normalizeEnclosureLineCoordinates(coordinates) {
-  const ring = Array.isArray(coordinates?.[0]?.[0])
-    ? coordinates[0]
-    : coordinates
+  let ring = coordinates
+  // Polygon: [ring][point][xyz]；MultiPolygon: [polygon][ring][point][xyz]
+  while (
+    Array.isArray(ring?.[0]) &&
+    !(Array.isArray(ring[0][0]) && typeof ring[0][0][0] === 'number')
+  ) {
+    ring = ring[0]
+  }
   if (!Array.isArray(ring)) return []
 
   const points = ring
     .filter((point) => Array.isArray(point) && point.length >= 2)
-    .map(([x, y]) => [Number(x), Number(y)])
-    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+    .map((point) => point.map(Number))
+    .filter((point) => point.every(Number.isFinite))
 
   if (points.length < 2) return []
   const first = points[0]
   const last = points[points.length - 1]
-  if (first[0] !== last[0] || first[1] !== last[1]) {
+  if (
+    first.length !== last.length ||
+    first.some((value, index) => value !== last[index])
+  ) {
     points.push([...first])
   }
   return points
