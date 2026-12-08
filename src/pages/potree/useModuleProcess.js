@@ -50,8 +50,8 @@ const HIDDEN_ENTITY_CONFIG = {
   booster: [],           // 升压站：暂无隐藏
 }
 
-// 风机基础土石方接口会把点云、土石方和基坑尺寸拆分到多个数据组。
-// 不依赖固定组下标，按 code 从所有组中收集，避免 struct_dim 分散时丢数据。
+// 风机基础土石方接口的点云、土石方和基坑尺寸统一取第 0 组。
+const EARTHWORK_GROUP_INDEX = 0
 const EARTHWORK_POINT_CLOUD_CODES = new Set(['potree'])
 const EARTHWORK_RENDER_CODES = new Set(['earthwork_volume', 'struct_dim'])
 
@@ -136,27 +136,28 @@ const isEarthworkMultiGroup = (list) =>
   && list.some((group) => group.some((item) => item?.code === 'earthwork_volume'))
 
 /**
- * 取指定索引的数据组，越界时回退到最后一组。
+ * 从多组数据中取指定下标的一组。
  *
  * @param {Array<Array>} groups - callBackDTOList
- * @param {number} index - 目标索引
- * @returns {Array} 数据组
+ * @param {number} index - 目标组下标
+ * @returns {Array} 指定数据组，不存在时返回空数组
  */
+const pickGroup = (groups, index) =>
+  Array.isArray(groups) && Array.isArray(groups[index]) ? groups[index] : []
+
 /**
- * 按 code 从全部数据组中收集数据项，不依赖后端组下标。
+ * 按 code 过滤指定数据组。
  *
- * @param {Array} groups - 多组 callBackDTOList
+ * @param {Array} items - 指定数据组
  * @param {Set<string>} codes - 允许的 code
- * @returns {Array} 合并后的数据项
+ * @returns {Array} 过滤结果
  */
-const pickItemsByCode = (groups, codes) =>
-  (Array.isArray(groups) ? groups.flat(Infinity) : [])
-    .filter((item) => codes.has(item?.code))
+const pickItemsByCode = (items, codes) =>
+  Array.isArray(items) ? items.filter((item) => codes.has(item?.code)) : []
 
 /**
  * 风机基础土石方工序数据归一化：
- *   - 从全部数据组收集点云 (potree)
- *   - 从全部数据组收集渲染数据 (earthwork_volume / struct_dim)
+ *   - 点云 (potree) 和渲染数据 (earthwork_volume / struct_dim) 均只取第 0 组
  *   - 归一化后 callBackDTOList 为扁平数组，与普通工序结构一致
  *
  * 非土石方结构（扁平数组 / 空 / null）原样返回，不影响其他工序。
@@ -168,9 +169,10 @@ const normalizeEarthworkResponse = (res) => {
   const list = res?.data?.processCurrentData?.callBackDTOList
   if (!isEarthworkMultiGroup(list)) return res
 
+  const firstGroup = pickGroup(list, EARTHWORK_GROUP_INDEX)
   const merged = [
-    ...pickItemsByCode(list, EARTHWORK_POINT_CLOUD_CODES),
-    ...pickItemsByCode(list, EARTHWORK_RENDER_CODES),
+    ...pickItemsByCode(firstGroup, EARTHWORK_POINT_CLOUD_CODES),
+    ...pickItemsByCode(firstGroup, EARTHWORK_RENDER_CODES),
   ]
 
   return {
