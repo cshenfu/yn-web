@@ -1,118 +1,86 @@
-/** 施工明细 dataType：1 道路、2 风机基础、3 吊装平台、4 升压站建筑物。 */
+/** 数据概要进度趋势中四类工程的字段映射。 */
 const PROGRESS_DOMAINS = [
-  { key: 'road', label: '道路', dataType: 1, defaultUnit: 'km', prefixUnit: false },
-  { key: 'turbine', label: '风机基础', dataType: 2, defaultUnit: '基', prefixUnit: true },
-  { key: 'hoistPlatform', label: '吊装平台', dataType: 3, defaultUnit: '套', prefixUnit: true },
-  { key: 'substation', label: '升压站', dataType: 4, defaultUnit: '个', prefixUnit: true },
+  { key: 'road', label: '道路', progressKey: 'roadProgress' },
+  { key: 'turbine', label: '风机基础', progressKey: 'turbineProgress' },
+  { key: 'hoistPlatform', label: '吊装平台', progressKey: 'hoistProgress' },
+  { key: 'substation', label: '升压站', progressKey: 'substationProgress' },
 ]
 
-const STATUS_PENDING = 0
-const STATUS_DONE = 2
-
 /**
- * 以数据概要的项目施工情况作为统计数据源，施工明细仅补充开工/完工时间。
+ * 从数据概要的月度进度数据生成施工进度汇总行。
+ * 开始时间取该类型首次出现有效进度值的月份；完工时间取首次达到 100% 的月份。
  *
- * @param {Array<object>|object|null|undefined} data - 施工明细接口数据
- * @param {object|null|undefined} constructionOverview - summary 接口 constructionOverview
- * @returns {Array<object>} 四类工程的完整施工情况
+ * @param {object|null|undefined} progressTrend - 数据概要 progressTrend
+ * @returns {Array<object>} 四类工程的施工进度行
  */
-export function buildConstructionProgressRows(data, constructionOverview) {
-  const items = readConstructionItems(data)
-  return PROGRESS_DOMAINS.map((domain) =>
-    buildDomainRow(domain, items, constructionOverview?.[domain.key]),
-  )
+export function buildConstructionProgressRows(progressTrend) {
+  const monthlyData = readMonthlyData(progressTrend)
+  return PROGRESS_DOMAINS.map((domain) => buildDomainRow(domain, monthlyData))
 }
 
 /**
- * 取出施工明细数组。
+ * 读取并按月份排序进度数据。
  *
- * @param {Array<object>|object|null|undefined} data - 接口 data
- * @returns {Array<object>} 明细列表，无法识别时为空数组
+ * @param {object|null|undefined} trend - 进度趋势
+ * @returns {Array<object>} 月度数据
  */
-function readConstructionItems(data) {
-  if (Array.isArray(data)) return data
-  if (Array.isArray(data?.list)) return data.list
-  if (Array.isArray(data?.records)) return data.records
-  return []
+function readMonthlyData(trend) {
+  if (!Array.isArray(trend?.monthlyData)) return []
+  return trend.monthlyData
+    .filter((item) => item && normalizeMonth(item.yearMonth))
+    .slice()
+    .sort((a, b) => normalizeMonth(a.yearMonth).localeCompare(normalizeMonth(b.yearMonth)))
 }
 
 /**
- * 汇总一种工程的时间，并原样复用项目施工情况中的统计指标。
+ * 生成一种工程的进度汇总行。
  *
- * @param {object} domain - 工程定义
- * @param {Array<object>} items - 全部施工明细
- * @param {object|null|undefined} overview - summary 中该工程的统计数据
+ * @param {object} domain - 工程字段定义
+ * @param {Array<object>} monthlyData - 月度数据
  * @returns {object} 表格行
  */
-function buildDomainRow(domain, items, overview) {
-  const group = items.filter((item) => Number(item?.dataType) === domain.dataType)
-  const progress = overview?.progressPercent
-  const progressValue = progress == null || progress === '' ? '--' : `${progress}%`
+function buildDomainRow(domain, monthlyData) {
+  const records = monthlyData
+    .map((item) => ({
+      month: normalizeMonth(item.yearMonth),
+      progress: toProgressValue(item[domain.progressKey]),
+    }))
+    .filter((item) => item.month && item.progress !== null)
+
+  const firstRecord = records[0]
+  const completedRecord = records.find((item) => item.progress >= 100)
 
   return {
     key: domain.key,
     label: domain.label,
-    startDate: earliestStart(group) || '--',
-    endDate: categoryFinish(group) || '--',
-    progressText: progressValue,
+    startDate: firstRecord?.month || '-',
+    endDate: completedRecord?.month || '-',
+    progressText: firstRecord || records.length
+      ? `${records[records.length - 1].progress}%`
+      : '--',
   }
 }
 
 /**
- * 读取完工状态。
+ * 规范月份文本为 YYYY-MM。
  *
- * @param {object} item - 施工明细
- * @returns {number} 0 待启动，1 施工中，2 完工
+ * @param {string} value - 接口月份
+ * @returns {string} YYYY-MM 或空串
  */
-function readStatus(item) {
-  const status = Number(item?.constructionStatus)
-  return Number.isInteger(status) ? status : STATUS_PENDING
-}
-
-/**
- * 取一类工程最早的开始施工时间。
- *
- * @param {Array<object>} group - 同一数据类型的明细
- * @returns {string} YYYY-MM-DD，没有开工时间时为空串
- */
-function earliestStart(group) {
-  const dates = group.map((item) => toDateKey(item?.startConstructionTime)).filter(Boolean).sort()
-  return dates[0] || ''
-}
-
-/**
- * 全部完工时取最晚的施工完成时间。
- *
- * @param {Array<object>} group - 同一数据类型的明细
- * @returns {string} YYYY-MM-DD，未全部完工或没有完成时间时为空串
- */
-function categoryFinish(group) {
-  if (!group.length || !group.every((item) => readStatus(item) === STATUS_DONE)) return ''
-  const dates = group.map((item) => toDateKey(item?.finishConstructionTime)).filter(Boolean).sort()
-  return dates[dates.length - 1] || ''
-}
-
-/**
- * 把接口时间归一成 YYYY-MM-DD。
- *
- * @param {Array<number>|string|null|undefined} value - 日期时间
- * @returns {string} 日期，无法识别时为空串
- */
-function toDateKey(value) {
-  if (Array.isArray(value) && value.length >= 3) return formatDateParts(value)
+function normalizeMonth(value) {
   if (typeof value !== 'string') return ''
-  const matched = value.trim().match(/^(\d{4})[-/](\d{2})[-/](\d{2})/)
-  return matched ? `${matched[1]}-${matched[2]}-${matched[3]}` : ''
+  const matched = value.trim().match(/^(\\d{4})[-/](\\d{1,2})/)
+  return matched ? `${matched[1]}-${String(matched[2]).padStart(2, '0')}` : ''
 }
 
 /**
- * 把年月日数组格式化为 YYYY-MM-DD。
+ * 解析进度值，缺失值不参与开始时间和完工时间判断。
  *
- * @param {Array<number>} value - [年, 月, 日]
- * @returns {string} 日期，年份无效时为空串
+ * @param {number|string|null|undefined} value - 进度百分比
+ * @returns {number|null} 有效进度
  */
-function formatDateParts(value) {
-  const [year, month, day] = value
-  if (!Number.isFinite(Number(year))) return ''
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+function toProgressValue(value) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(String(value).replace(/%$/, '').trim())
+  return Number.isFinite(number) ? number : null
 }
