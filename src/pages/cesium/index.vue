@@ -58,7 +58,7 @@ const layerMapAdapter = {
 const projectId = computed(() => String(route.query.projectId || ''))
 
 const progressTableRows = computed(() =>
-  buildConstructionProgressRows(constructionData.value, overviewData.value?.constructionOverview),
+  buildConstructionProgressRows(overviewData.value?.progressTrend),
 )
 
 /**
