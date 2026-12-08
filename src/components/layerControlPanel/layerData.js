@@ -175,19 +175,72 @@ function buildRoadItems(roadDetail) {
 }
 
 /**
- * 把接口时间归一成 YYYY-MM-DD。
+ * 把后端可能返回的多种时间格式统一成 YYYY-MM-DD。
  *
- * @param {Array<number>|string|null|undefined} value - LocalDateTime 数组或字符串
+ * 支持：
+ * - 毫秒 / 秒时间戳（number 或纯数字字符串）
+ * - YYYY-MM-DD、YYYY/MM/DD，以及带时分秒或时区的日期时间字符串
+ * - LocalDateTime 数组：[年, 月, 日, 时, 分, 秒, ...]
+ * - LocalDateTime 对象：{ year, month, day } / { year, monthValue, dayOfMonth }
+ *
+ * @param {*} value - 后端时间字段
  * @returns {string} 日期，无法识别时为空串
  */
 function toDateText(value) {
-  if (Array.isArray(value) && value.length >= 3) {
-    const [year, month, day] = value
-    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  if (value == null || value === '') return ''
+
+  const formatParts = (year, month, day) => {
+    const y = Number(year)
+    const m = Number(month)
+    const d = Number(day)
+    if (!Number.isInteger(y) || y < 1 || !Number.isInteger(m) || m < 1 || m > 12) return ''
+    const maxDay = new Date(y, m, 0).getDate()
+    if (!Number.isInteger(d) || d < 1 || d > maxDay) return ''
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
   }
+
+  const formatTimestamp = (timestamp) => {
+    if (!Number.isFinite(timestamp)) return ''
+    // 10 位左右通常为秒，13 位左右通常为毫秒。
+    const milliseconds = Math.abs(timestamp) < 1e11 ? timestamp * 1000 : timestamp
+    const date = new Date(milliseconds)
+    if (Number.isNaN(date.getTime())) return ''
+    return formatParts(date.getFullYear(), date.getMonth() + 1, date.getDate())
+  }
+
+  if (typeof value === 'number') return formatTimestamp(value)
+
+  if (Array.isArray(value) && value.length >= 3) {
+    return formatParts(value[0], value[1], value[2])
+  }
+
+  if (typeof value === 'object') {
+    const year = value.year ?? value.yearValue
+    const month = value.monthValue ?? value.month ?? value.monthOfYear
+    const day = value.dayOfMonth ?? value.day ?? value.dayValue
+    if (year != null && month != null && day != null) {
+      return formatParts(year, month, day)
+    }
+    const timestamp = value.epochMilli ?? value.epochMillis ?? value.timestamp ?? value.time
+    if (timestamp != null && timestamp !== value) return formatTimestamp(Number(timestamp))
+    return ''
+  }
+
   if (typeof value !== 'string') return ''
-  const matched = value.trim().match(/^(\d{4})[-/](\d{2})[-/](\d{2})/)
-  return matched ? `${matched[1]}-${matched[2]}-${matched[3]}` : ''
+  const text = value.trim()
+  if (!text) return ''
+
+  // 兼容后端将时间戳序列化为字符串的情况。
+  if (/^-?\d+(?:\.\d+)?$/.test(text)) return formatTimestamp(Number(text))
+
+  // 优先按日期部分解析，避免 ISO 时区转换导致日期意外偏移。
+  const matched = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/)
+  if (matched) return formatParts(matched[1], matched[2], matched[3])
+
+  // 兼容标准 ISO 日期时间及其他可被 Date 解析的时间字符串。
+  const date = new Date(text)
+  if (Number.isNaN(date.getTime())) return ''
+  return formatParts(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
 /**
