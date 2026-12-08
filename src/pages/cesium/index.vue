@@ -39,6 +39,8 @@ const overviewData = ref(null)
 /** 时间轴当前帧返回的累计施工工作量 */
 const workloadSnapshot = ref({ date: '', dimensions: [] })
 const workloadPosition = ref({ left: 0, top: 0 })
+/** 鼠标是否位于时间轴上：只控制施工完成情况面板显隐 */
+const timelineHovered = ref(false)
 const overviewLoading = ref(false)
 /** 施工进度汇总表，默认收起，由图层面板标题栏按钮打开 */
 const progressSummaryOpen = ref(false)
@@ -335,7 +337,7 @@ onMounted(() => {
 
     <!-- 施工进度时间轴播放条（内部自管理请求 / 播放 / 拖动 / popup） -->
     <ConstructionWorkloadCard
-      v-if="activeTab === 'progress' && workloadSnapshot.date"
+      v-if="activeTab === 'progress' && timelineHovered && workloadSnapshot.date"
       :date="workloadSnapshot.date"
       :dimensions="workloadSnapshot.dimensions"
       :position="workloadPosition"
@@ -347,6 +349,7 @@ onMounted(() => {
       :is-mobile="isMobile"
       @snapshot-change="onSnapshotChange"
       @progress-position="onTimelineProgressPosition"
+      @timeline-hover="timelineHovered = $event"
     />
   </div>
 </template>
