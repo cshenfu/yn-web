@@ -576,6 +576,23 @@ export function useIndicatorLayers(options) {
   }
 
   /**
+   * 绘制吊装平台面积尺寸中的全部面。
+   * 每个 Feature 独立绘制，颜色直接取 properties.color；
+   * 不进行点云贴地或高度采样，保留接口坐标中的 XYZ。
+   *
+   * @returns {void}
+   */
+  const loadPlatformAreaMeshes = () => {
+    const viewer = getViewer()
+    const geojson = getRoadData().platform_area?.geojson
+    if (!viewer || !geojson?.features?.length) return
+    pathOffsetMeshes = buildPathOffsetMeshes(geojson, viewer, {
+      allowedLabels: null,
+      showAreaLabel: false,
+    })
+  }
+
+  /**
    * 绘制建筑面积轮廓：半透明绿色填充，中心显示接口 measurement 面积值。
    *
    * @returns {void}
@@ -1090,6 +1107,7 @@ export function useIndicatorLayers(options) {
       if (earthData?.cutFillZones?.length) loadEarthworkMeshes(earthData.cutFillZones)
       showSummaryCard('earthwork')
     } else if (val === 'platform_area') {
+      loadPlatformAreaMeshes()
       showSummaryCard('platform_area')
     } else if (val === 'dimension') {
       loadDimensionLayer()
