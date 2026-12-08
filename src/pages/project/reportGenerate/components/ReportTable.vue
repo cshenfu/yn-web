@@ -102,7 +102,7 @@ const props = defineProps({
 const emit = defineEmits(['page-change', 'price-setting', 'download', 'generate'])
 
 const regionNameMap = computed(() => buildRegionNameMap(props.areaCodeOptions))
-const isPriceSet = (row) => Boolean(row.priceSetFlag)
+const isPriceSet = (row) => [true, 1, '1', 'true', '已设置'].includes(row.priceSetFlag)
 const isGenerating = (row) => props.generatingProjectIds.includes(String(row.projectId ?? row.id))
 
 /**
