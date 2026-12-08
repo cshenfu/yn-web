@@ -17,8 +17,8 @@
           <span class="folder-path" :title="folderPath">
             {{ folderPath || '—' }}
           </span>
-          <span>共{{ fileList.length }}个文件</span>
-          <span>总大小{{ totalSize }}</span>
+          <span>共{{ total }}个文件</span>
+          <span>本页大小{{ totalSize }}</span>
           <el-icon
             class="dialog-refresh-icon"
             :class="{ spinning: loading }"
@@ -33,7 +33,7 @@
           <el-input
             v-model="keyword"
             class="file-keyword-input"
-            placeholder="搜索当前页"
+            placeholder="按文件名称搜索"
             clearable
             :suffix-icon="Search"
           />
@@ -92,7 +92,7 @@
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
-          :total="fileList.length"
+          :total="total"
           :page-sizes="[10, 20, 50, 100]"
           layout="total, sizes, prev, pager, next, jumper"
           background
@@ -107,8 +107,7 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import { getFileList, deletBigFile } from '@/api/modules/project'
-import { filterCurrentPage } from '@/pages/project/calculationTracking/pageKeyword.js'
+import { getBigFilePage, deletBigFile } from '@/api/modules/project'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -123,31 +122,15 @@ const emit = defineEmits(['update:modelValue', 'upload', 'refresh'])
 const loading = ref(false)
 const keyword = ref('')
 const fileList = ref([])
+const total = ref(0)
 const deletingFileId = ref(null)
 const tableRef = ref(null)
 
-/* ---------------- 分页 ---------------- */
+/* ---------------- 后端分页 ---------------- */
 const currentPage = ref(1)
 const pageSize = ref(10)
-
-const pagedFileList = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return fileList.value.slice(start, start + pageSize.value)
-})
-
-// 每页条数变化回到第一页
-watch(pageSize, () => {
-  currentPage.value = 1
-})
-
-// 数据变少时修正页码（如删除当前页最后一条）
-watch(
-  () => fileList.value.length,
-  (len) => {
-    const maxPage = Math.max(1, Math.ceil(len / pageSize.value))
-    if (currentPage.value > maxPage) currentPage.value = maxPage
-  }
-)
+let latestRequestId = 0
+let searchTimer = null
 
 /* ---------------- 汇总信息（基于全量） ---------------- */
 const folderPath = computed(() => {
@@ -180,30 +163,11 @@ const formatFileSize = (value) => {
  * @param {object} row - 文件行
  * @returns {string[]} 文件名、创建时间、文件大小
  */
-const getFileSearchTexts = (row) => [
-  row?.fileName,
-  formatFileDate(row?.createTime),
-  formatFileSize(row?.fileSize ?? row?.size),
-]
+const visibleFileList = computed(() => fileList.value)
 
-/**
- * 按搜索框过滤当前页。关键字为空白时展示整页。
- *
- * @returns {object[]} 当前页命中的文件
- */
-const visibleFileList = computed(() =>
-  filterCurrentPage(pagedFileList.value, keyword.value, getFileSearchTexts),
+const tableEmptyText = computed(() =>
+  keyword.value.trim() ? '未找到匹配的文件' : '暂无数据',
 )
-
-/**
- * 表格空状态文案。当前页有数据但关键字未命中时提示无匹配。
- *
- * @returns {string} 空状态文案
- */
-const tableEmptyText = computed(() => {
-  if (keyword.value.trim() && pagedFileList.value.length > 0) return '当前页无匹配结果'
-  return '暂无数据'
-})
 
 const totalSize = computed(() => {
   const total = fileList.value.reduce((sum, file) => {
@@ -213,24 +177,47 @@ const totalSize = computed(() => {
   return total ? formatFileSize(total) : '暂无数据'
 })
 
-/* ---------------- 数据加载 ---------------- */
+/* ---------------- 后端分页查询 ---------------- */
 const loadFiles = async () => {
-  if (!props.item || loading.value) return
+  if (!props.item) return
+  const requestId = ++latestRequestId
   loading.value = true
   try {
-    const res = await getFileList({
+    const params = {
+      pageNo: currentPage.value,
+      pageSize: pageSize.value,
+      fileType: props.item.type,
       projectId: props.projectId,
-      type: props.item.type
-    })
+    }
+    const fileName = keyword.value.trim()
+    if (fileName) params.fileName = fileName
+
+    const res = await getBigFilePage(params)
+    if (requestId !== latestRequestId) return
+
     if (res.code === 200) {
-      fileList.value = Array.isArray(res.data) ? res.data : []
+      const pageData = res.data || {}
+      // 兼容常见分页返回字段，优先使用项目现有分页结构 list/total。
+      const rows = Array.isArray(pageData)
+        ? pageData
+        : pageData.list || pageData.records || pageData.rows || []
+      fileList.value = Array.isArray(rows) ? rows : []
+      total.value = Number(
+        pageData.total ?? pageData.totalCount ?? pageData.count ?? fileList.value.length
+      ) || 0
     } else {
+      fileList.value = []
+      total.value = 0
       ElMessage.error(res.msg || '获取文件列表失败')
     }
   } catch (error) {
-    ElMessage.error(error?.message || '获取文件列表失败')
+    if (requestId === latestRequestId) {
+      fileList.value = []
+      total.value = 0
+      ElMessage.error(error?.message || '获取文件列表失败')
+    }
   } finally {
-    loading.value = false
+    if (requestId === latestRequestId) loading.value = false
   }
 }
 
@@ -254,7 +241,11 @@ const handleDelete = async (file) => {
       return
     }
     ElMessage.success('删除成功')
-    await loadFiles()
+    if (fileList.value.length === 1 && currentPage.value > 1) {
+      currentPage.value -= 1
+    } else {
+      await loadFiles()
+    }
     emit('refresh')
   } catch (error) {
     ElMessage.error(error?.message || '删除文件失败')
@@ -274,12 +265,29 @@ watch(
   ([visible]) => {
     if (visible) {
       currentPage.value = 1
+      pageSize.value = 10
       keyword.value = ''
       loadFiles()
+    } else {
+      // 使弹窗关闭前尚未完成的请求失效
+      latestRequestId += 1
     }
   },
   { immediate: true }
 )
+
+watch([currentPage, pageSize], () => {
+  if (props.modelValue) loadFiles()
+})
+
+watch(keyword, () => {
+  if (!props.modelValue) return
+  currentPage.value = 1
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    loadFiles()
+  }, 300)
+})
 
 defineExpose({ refresh: loadFiles })
 </script>
