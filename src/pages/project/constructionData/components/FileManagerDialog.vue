@@ -301,6 +301,10 @@ watch(
       keyword.value = ''
       loadFiles()
     } else {
+      if (searchTimer) {
+        clearTimeout(searchTimer)
+        searchTimer = null
+      }
       // 使弹窗关闭前尚未完成的请求失效
       latestRequestId += 1
     }
@@ -313,12 +317,16 @@ watch([currentPage, pageSize], () => {
 })
 
 watch(keyword, () => {
-  if (!props.modelValue) return
-  currentPage.value = 1
-  if (!isProgressData.value) return
+  if (!props.modelValue || !isProgressData.value) return
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
-    loadFiles()
+    searchTimer = null
+    // 若当前不在第一页，页码变化会触发查询；否则直接查询一次。
+    if (currentPage.value !== 1) {
+      currentPage.value = 1
+    } else {
+      loadFiles()
+    }
   }, 300)
 })
 
