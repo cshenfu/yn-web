@@ -17,7 +17,7 @@ const DOMAIN_ORDER = [
 const groups = computed(() => DOMAIN_ORDER.map((domain) => {
   const source = props.dimensions.find((item) => Number(item?.dimensionType) === domain.type)
   const items = Array.isArray(source?.items) ? source.items : []
-  return { ...domain, items }
+  return { ...domain, name: source?.dimensionName || domain.name, items }
 }))
 
 const anchorStyle = computed(() => ({
@@ -36,7 +36,6 @@ const displayDate = computed(() => {
   <section class="workload-card" :style="anchorStyle" aria-label="施工工作量">
     <header class="workload-head">
       <div class="workload-date">{{ displayDate }}</div>
-      <span class="workload-tag">最新累计</span>
     </header>
 
     <div class="workload-groups">
@@ -47,8 +46,11 @@ const displayDate = computed(() => {
           <div v-for="(item, index) in group.items" :key="`${item.name}-${index}`" class="workload-item">
             <span class="item-name" :title="item.name">{{ item.name }}</span>
             <span v-if="item.processName" class="item-process" :title="item.processName">{{ item.processName }}</span>
-            <span :class="['item-status', item.status === '完工' ? 'is-done' : item.status === '施工中' ? 'is-doing' : 'is-other']">
-              {{ item.status || '状态未知' }}
+            <span
+              v-if="item.status"
+              :class="['item-status', item.status === '完工' ? 'is-done' : item.status === '施工中' ? 'is-doing' : 'is-other']"
+            >
+              {{ item.status }}
             </span>
           </div>
         </div>
