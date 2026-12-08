@@ -115,10 +115,20 @@ const normalizeRoadTypeResponse = (response) => {
     }
   })
 
-  return {
+  const normalized = {
     ...response,
     data: normalizedData,
   }
+
+  // 分字段打印解析结果，避免只看到折叠的整个响应对象时不容易确认解析是否生效。
+  console.groupCollapsed('[getByRoadTypeId] 道路设计字段解析结果')
+  console.log('verticalElevationByName：', normalizedData.verticalElevationByName)
+  console.log('constructionSequence：', normalizedData.constructionSequence)
+  console.log('earthworkVolumeByName：', normalizedData.earthworkVolumeByName)
+  console.log('完整解析结果：', normalized)
+  console.groupEnd()
+
+  return normalized
 }
 
 const isEarthworkMultiGroup = (list) =>
@@ -456,7 +466,10 @@ export function useModuleProcess(options) {
     if (currentPageType.value !== 'road' || !roadName) return null
 
     const cached = roadTypeResponseCache.get(roadName)
-    if (cached) return cached
+    if (cached) {
+      console.log('[getByRoadTypeId] 命中缓存，已解析的道路设计数据：', cached)
+      return cached
+    }
 
     const roadTypes = Array.isArray(roadDesignDetail?.roadTypes)
       ? roadDesignDetail.roadTypes
@@ -781,6 +794,10 @@ export function useModuleProcess(options) {
 
   const onEntityChange = async (val) => {
     selectedEntity.value = val
+    // 实体切换时立即请求并打印解析后的道路设计字段，不再依赖用户是否切换工序。
+    if (currentPageType.value === 'road' && val) {
+      await loadRoadTypeDebugData()
+    }
     await applyDefaultProcessOnPathChange(moduleSelection.value, val)
   }
 
