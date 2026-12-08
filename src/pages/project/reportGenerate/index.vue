@@ -14,6 +14,7 @@
         :area-code-options="areaCodeOptions"
         :page-info="pageInfo"
         :loading="loading"
+        :generating-project-ids="generatingProjectIds"
         @page-change="handlePageChange"
         @price-setting="handlePriceLibrary"
         @download="handleDownload"
@@ -49,7 +50,6 @@ import PriceLibraryDialog from '@/components/report/PriceLibraryDialog.vue'
 import ReportFilterBar from './components/ReportFilterBar.vue'
 import ReportTable from './components/ReportTable.vue'
 import ReportMobileList from './components/ReportMobileList.vue'
-import { getProvince } from '@/api/modules/base'
 import { subList } from '@/assets/js/ynArea'
 
 import { getProjectQueryOptions } from '@/api/modules/project'
@@ -81,6 +81,7 @@ const currentPriceRow = ref(null)
 
 // 当前正在下载的文件 key，防止重复点击
 const downloadingKey = ref('')
+const generatingProjectIds = ref([])
 
 const searchParams = ref({
   managerId: '',
@@ -267,9 +268,32 @@ const handleDownload = async ({ type, row }) => {
  * @param {object} row - 报告行数据
  * @returns {void}
  */
-const handleGenerateReport = (row) => {
-  const generated = row.projectBudgetReportPath || row.projectCheckReportPath
-  ElMessage.info(`${generated ? '重新生成' : '一键生成'}报告：${row.projectName}`)
+const handleGenerateReport = async (row) => {
+  const projectId = row?.projectId ?? row?.id
+  if (projectId === undefined || projectId === null || projectId === '') {
+    ElMessage.warning('未获取到项目ID，无法生成报告')
+    return
+  }
+  const projectKey = String(projectId)
+  if (generatingProjectIds.value.includes(projectKey)) return
+  const hasGenerated = Boolean(row.projectBudgetReportPath || row.projectCheckReportPath)
+  generatingProjectIds.value = [...generatingProjectIds.value, projectKey]
+  try {
+    const response = hasGenerated
+      ? await api.regenerateReportByProjectId({ projectId: Number(projectId) })
+      : await api.createReport({ projectId: Number(projectId) })
+    const payload = response?.data && typeof response.data === 'object' ? response.data : response
+    const successfulCode = payload?.code === undefined || Number(payload.code) === 0 || Number(payload.code) === 200
+    const successfulData = payload?.data === undefined || payload?.data === true || payload?.success === true
+    if (!successfulCode || !successfulData) throw new Error(payload?.msg || payload?.message || '报告生成请求失败')
+    ElMessage.success(hasGenerated ? '已提交报告重新生成任务' : '已提交报告生成任务')
+    await getReportList()
+  } catch (error) {
+    console.error('生成报告失败:', error)
+    ElMessage.error(error?.response?.data?.msg || error?.message || '报告生成失败，请重试')
+  } finally {
+    generatingProjectIds.value = generatingProjectIds.value.filter(id => id !== projectKey)
+  }
 }
 
 onMounted(() => {
