@@ -289,10 +289,9 @@ const SURVEY_INDICATORS = new Set([
 ])
 
 /**
- * 土石方卡片中需要隐藏设计值的工序。
- * code 6 在风机基础中为基础回填；道路及升压站道路中基层/面层工序也不展示设计值。
+ * 道路及升压站道路中基层 / 面层工序不展示土石方设计值。
+ * 风机基础工序（包括基础回填）正常展示设计值。
  */
-const HIDE_EARTHWORK_DESIGN_PROCESS_CODES = new Set([6])
 const HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES = new Set([5, 6])
 
 const props = defineProps({
@@ -667,11 +666,9 @@ function buildEarthworkSummary(stats, sampleName, processCode) {
   const sign = deviation >= 0 ? '+' : ''
   const volUnit = stats?.volumeUnit ?? stats?.unit ?? 'm³'
 
-  // 基础回填等工序：设计值不展示，统一用 '-' 代替
-  const isRoadPavementProcess = ['road', 'booster'].includes(props.pageType)
+  // 仅道路及升压站道路的基层 / 面层隐藏设计值；风机基础（含基础回填）正常展示。
+  const hideDesign = ['road', 'booster'].includes(props.pageType)
     && HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
-  const hideDesign = HIDE_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
-    || isRoadPavementProcess
   const designCutText = hideDesign ? '-' : formatWithUnit(designCut, volUnit)
   const designFillText = hideDesign ? '-' : formatWithUnit(designFill, volUnit)
 
