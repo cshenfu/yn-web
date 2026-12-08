@@ -18,7 +18,7 @@
             {{ folderPath || '—' }}
           </span>
           <span>共{{ total }}个文件</span>
-          <span>本页大小{{ totalSize }}</span>
+          <span>{{ isProgressData ? '本页大小' : '总大小' }}{{ totalSize }}</span>
           <el-icon
             class="dialog-refresh-icon"
             :class="{ spinning: loading }"
@@ -107,7 +107,8 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import { getBigFilePage, deletBigFile } from '@/api/modules/project'
+import { getBigFilePage, getFileList, deletBigFile } from '@/api/modules/project'
+import { filterCurrentPage } from '@/pages/project/calculationTracking/pageKeyword.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -122,7 +123,9 @@ const emit = defineEmits(['update:modelValue', 'upload', 'refresh'])
 const loading = ref(false)
 const keyword = ref('')
 const fileList = ref([])
-const total = ref(0)
+const serverTotal = ref(0)
+const isProgressData = computed(() => String(props.item?.key || '').startsWith('progress.'))
+const total = computed(() => isProgressData.value ? serverTotal.value : fileList.value.length)
 const deletingFileId = ref(null)
 const tableRef = ref(null)
 
@@ -163,11 +166,29 @@ const formatFileSize = (value) => {
  * @param {object} row - 文件行
  * @returns {string[]} 文件名、创建时间、文件大小
  */
-const visibleFileList = computed(() => fileList.value)
+const pagedFileList = computed(() => {
+  if (isProgressData.value) return fileList.value
+  const start = (currentPage.value - 1) * pageSize.value
+  return fileList.value.slice(start, start + pageSize.value)
+})
 
-const tableEmptyText = computed(() =>
-  keyword.value.trim() ? '未找到匹配的文件' : '暂无数据',
-)
+const getFileSearchTexts = (row) => [
+  row?.fileName,
+  formatFileDate(row?.createTime),
+  formatFileSize(row?.fileSize ?? row?.size),
+]
+
+const visibleFileList = computed(() => {
+  if (isProgressData.value) return fileList.value
+  return filterCurrentPage(pagedFileList.value, keyword.value, getFileSearchTexts)
+})
+
+const tableEmptyText = computed(() => {
+  if (keyword.value.trim() && pagedFileList.value.length > 0 && !visibleFileList.value.length) {
+    return '当前页无匹配结果'
+  }
+  return '暂无数据'
+})
 
 const totalSize = computed(() => {
   const total = fileList.value.reduce((sum, file) => {
@@ -183,37 +204,48 @@ const loadFiles = async () => {
   const requestId = ++latestRequestId
   loading.value = true
   try {
-    const params = {
-      pageNo: currentPage.value,
-      pageSize: pageSize.value,
-      fileType: props.item.type,
-      projectId: props.projectId,
+    let res
+    if (isProgressData.value) {
+      const params = {
+        pageNo: currentPage.value,
+        pageSize: pageSize.value,
+        fileType: props.item.type,
+        projectId: props.projectId,
+      }
+      const fileName = keyword.value.trim()
+      if (fileName) params.fileName = fileName
+      res = await getBigFilePage(params)
+    } else {
+      // 原始数据、完工数据仍使用旧接口，避免将 5–14 类型传给仅支持 1–4 的分页接口。
+      res = await getFileList({
+        projectId: props.projectId,
+        type: props.item.type,
+      })
     }
-    const fileName = keyword.value.trim()
-    if (fileName) params.fileName = fileName
-
-    const res = await getBigFilePage(params)
     if (requestId !== latestRequestId) return
 
     if (res.code === 200) {
-      const pageData = res.data || {}
-      // 兼容常见分页返回字段，优先使用项目现有分页结构 list/total。
-      const rows = Array.isArray(pageData)
-        ? pageData
-        : pageData.list || pageData.records || pageData.rows || []
-      fileList.value = Array.isArray(rows) ? rows : []
-      total.value = Number(
-        pageData.total ?? pageData.totalCount ?? pageData.count ?? fileList.value.length
-      ) || 0
+      if (isProgressData.value) {
+        const pageData = res.data || {}
+        const rows = Array.isArray(pageData)
+          ? pageData
+          : pageData.list || pageData.records || pageData.rows || []
+        fileList.value = Array.isArray(rows) ? rows : []
+        serverTotal.value = Number(
+          pageData.total ?? pageData.totalCount ?? pageData.count ?? fileList.value.length
+        ) || 0
+      } else {
+        fileList.value = Array.isArray(res.data) ? res.data : []
+      }
     } else {
       fileList.value = []
-      total.value = 0
+      serverTotal.value = 0
       ElMessage.error(res.msg || '获取文件列表失败')
     }
   } catch (error) {
     if (requestId === latestRequestId) {
       fileList.value = []
-      total.value = 0
+      serverTotal.value = 0
       ElMessage.error(error?.message || '获取文件列表失败')
     }
   } finally {
@@ -277,12 +309,13 @@ watch(
 )
 
 watch([currentPage, pageSize], () => {
-  if (props.modelValue) loadFiles()
+  if (props.modelValue && isProgressData.value) loadFiles()
 })
 
 watch(keyword, () => {
   if (!props.modelValue) return
   currentPage.value = 1
+  if (!isProgressData.value) return
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     loadFiles()
