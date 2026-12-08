@@ -39,6 +39,7 @@ const overviewData = ref(null)
 const constructionData = ref(null)
 /** 时间轴当前帧返回的累计施工工作量 */
 const workloadSnapshot = ref({ date: '', dimensions: [] })
+const workloadPosition = ref({ left: 0, top: 0 })
 const overviewLoading = ref(false)
 /** 施工进度汇总表，默认收起，由图层面板标题栏按钮打开 */
 const progressSummaryOpen = ref(false)
@@ -155,6 +156,11 @@ function onSummaryTouchEnd(event) {
  * @param {{ date: string, dimensions: Array }} payload - 帧数据
  * @returns {void}
  */
+function onTimelineProgressPosition(position) {
+  if (!position) return
+  workloadPosition.value = position
+}
+
 function onSnapshotChange(payload) {
   workloadSnapshot.value = {
     date: payload?.date || '',
@@ -348,6 +354,7 @@ onMounted(() => {
       v-if="activeTab === 'progress' && workloadSnapshot.date"
       :date="workloadSnapshot.date"
       :dimensions="workloadSnapshot.dimensions"
+      :position="workloadPosition"
     />
 
     <ConstructionTimeline
@@ -355,6 +362,7 @@ onMounted(() => {
       :active="activeTab === 'progress'"
       :is-mobile="isMobile"
       @snapshot-change="onSnapshotChange"
+      @progress-position="onTimelineProgressPosition"
     />
   </div>
 </template>
