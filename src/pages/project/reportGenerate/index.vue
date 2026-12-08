@@ -26,6 +26,7 @@
         :area-code-options="areaCodeOptions"
         :page-info="pageInfo"
         :loading="loading"
+        :generating-project-ids="generatingProjectIds"
         @page-change="handlePageChange"
         @price-setting="handlePriceLibrary"
         @download="handleDownload"
