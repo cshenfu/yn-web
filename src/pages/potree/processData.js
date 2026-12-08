@@ -211,9 +211,17 @@ function collectGroups(groups) {
     }
 
     if (grouped[entry.code]) {
-      // 升压站同一工序可能按建筑物拆成多组，建筑面积需要合并全部轮廓。
-      if (entry.code === 'building_area') {
+      // 同一指标可能按实体/数据组拆分返回，合并几何，避免基坑尺寸的
+      // 圆形轮廓、圆心、半径线和高度线分散在不同条目时被后续条目覆盖丢弃。
+      if (['building_area', 'struct_dim', 'earthwork_volume'].includes(entry.code)) {
         grouped[entry.code].geometry.push(...(entry.geometry ?? []))
+        if (!grouped[entry.code].comparisonIndicators) {
+          grouped[entry.code].comparisonIndicators =
+            entry.comparisonIndicators ?? entry.comparisonIndicator ?? null
+        }
+        if (!grouped[entry.code].volumeSummary && entry.volumeSummary) {
+          grouped[entry.code].volumeSummary = entry.volumeSummary
+        }
       }
       continue
     }
