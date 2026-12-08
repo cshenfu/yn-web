@@ -28,3 +28,8 @@ export async function createReport(data) {
 export async function getPriceList(data) {
     return await publicService.get('/admin-api/det/report/price-template/list', data);
 }
+
+// 重新生成项目报告
+export async function regenerateReportByProjectId(data) {
+    return await publicService.get('/admin-api/det/report/regenerateReportByProjectId', data);
+}
