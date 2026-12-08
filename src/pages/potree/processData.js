@@ -18,9 +18,10 @@ const GEOM_TYPE_MAP = {
   path_offset: 'Polygon',
   wall_overlay: 'Polygon',
   building_area: 'Polygon',
+  platform_area: 'Polygon',
 }
 
-const POLYGON_CODES = new Set(['path_offset', 'wall_overlay', 'building_area'])
+const POLYGON_CODES = new Set(['path_offset', 'wall_overlay', 'building_area', 'platform_area'])
 
 export const WALL_LAYER_INDICATORS = new Set([
   'wall_length',
@@ -213,7 +214,7 @@ function collectGroups(groups) {
     if (grouped[entry.code]) {
       // 同一指标可能按实体/数据组拆分返回，合并几何，避免基坑尺寸的
       // 圆形轮廓、圆心、半径线和高度线分散在不同条目时被后续条目覆盖丢弃。
-      if (['building_area', 'struct_dim', 'earthwork_volume'].includes(entry.code)) {
+      if (['building_area', 'struct_dim', 'earthwork_volume', 'platform_area'].includes(entry.code)) {
         grouped[entry.code].geometry.push(...(entry.geometry ?? []))
         if (!grouped[entry.code].comparisonIndicators) {
           grouped[entry.code].comparisonIndicators =
