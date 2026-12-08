@@ -218,13 +218,13 @@
   
   function handleDownloadTemplate() {
     emit('download-template', props.row)
-  
-    if (props.templateUrl) {
-      window.open(props.templateUrl, '_blank', 'noopener,noreferrer')
-      return
-    }
-  
-    ElMessage.info('暂未配置价格模板下载地址')
+
+    // public 目录下的静态资源通过站点根路径访问
+    const templateUrl =
+      props.templateUrl ||
+      '/modelTemplate/附表1_建筑工程结算对比明细表模板.xlsx'
+
+    window.open(templateUrl, '_blank', 'noopener,noreferrer')
   }
   
   function handleCancel() {
