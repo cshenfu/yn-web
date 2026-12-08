@@ -7,20 +7,19 @@
         <p class="meta">{{ row.managerName || '-' }} · 完工 {{ formatFinishDate(row.endDate) }}</p>
         <div v-for="report in REPORT_COLUMNS" :key="report.type" class="report-line">
           <span>{{ report.label }}</span>
-          <button
-            v-if="row[report.pathKey]"
-            type="button"
-            class="link"
-            @click="emit('download', { type: report.type, row })"
-          >
-            下载报告
+          <span v-if="isGenerating(row)" class="status-warning">生成中</span>
+          <button v-else-if="row[report.pathKey]" type="button" class="link download-link" @click="emit('download', { type: report.type, row })">
+            <el-icon class="download-icon"><CircleCheckFilled /></el-icon>下载报告
           </button>
-          <span v-else class="pending">待生成</span>
+          <span v-else class="status-warning">未生成</span>
+        </div>
+        <div class="price-status">
+          <span>价格</span><span :class="isPriceSet(row) ? 'status-success' : 'status-warning'">{{ isPriceSet(row) ? '已设置' : '未设置' }}</span>
         </div>
         <div class="actions">
-          <button type="button" @click="emit('price-setting', row)">单价库设置</button>
-          <button type="button" class="generate" @click="emit('generate', row)">
-            {{ hasGeneratedReport(row) ? '重新生成' : '一键生成' }}
+          <button type="button" @click="emit('price-setting', row)">价格设置</button>
+          <button type="button" class="generate" :disabled="isGenerating(row)" @click="emit('generate', row)">
+            {{ isGenerating(row) ? '生成中' : (hasGeneratedReport(row) ? '重新生成' : '一键生成') }}
           </button>
         </div>
       </article>
@@ -41,6 +40,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { CircleCheckFilled } from '@element-plus/icons-vue'
 import {
   buildRegionNameMap,
   formatProjectLocation,
@@ -59,10 +59,13 @@ const props = defineProps({
     default: () => ({ pageNum: 1, pageSize: 10, total: 0 }),
   },
   loading: { type: Boolean, default: false },
+  generatingProjectIds: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['page-change', 'price-setting', 'download', 'generate'])
 const regionNameMap = computed(() => buildRegionNameMap(props.areaCodeOptions))
+const isPriceSet = (row) => Boolean(row.priceSetFlag)
+const isGenerating = (row) => props.generatingProjectIds.includes(String(row.projectId ?? row.id))
 
 /**
  * 生成位置文案，区域字典缺失时回退到接口 location / address。
@@ -158,9 +161,8 @@ function handleCurrentChange(page) {
   font-size: 14px;
 }
 
-.actions {
-  margin-top: 12px;
-}
+.actions { margin-top: 12px; }
+.actions button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .link,
 .actions button {
@@ -171,9 +173,11 @@ function handleCurrentChange(page) {
   font-size: 14px;
 }
 
-.pending {
-  color: #9ca1a7;
-}
+.status-warning { color: #e99a25; }
+.status-success { color: #16a34a; }
+.price-status { display: flex; justify-content: space-between; margin-top: 10px; font-size: 14px; }
+.download-link { display: inline-flex; align-items: center; gap: 4px; color: #4b5563; }
+.download-icon { color: #16a34a; }
 
 .empty {
   padding: 32px 0;
