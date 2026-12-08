@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getAllViewDataById, getConstructionData } from '@/api/modules/pointcloud'
+import { getAllViewDataById } from '@/api/modules/pointcloud'
 import { useSharedCesiumMap } from '@/composables/useSharedCesiumMap'
 import { useMobileViewport } from '@/composables/useMobileViewport'
 import LayerControlPanel from '@/components/layerControlPanel/index.vue'
@@ -36,7 +36,6 @@ const summaryIndex = ref(0)
 const summaryOpen = ref(false)
 let summaryTouchX = 0
 const overviewData = ref(null)
-const constructionData = ref(null)
 /** 时间轴当前帧返回的累计施工工作量 */
 const workloadSnapshot = ref({ date: '', dimensions: [] })
 const workloadPosition = ref({ left: 0, top: 0 })
@@ -70,7 +69,7 @@ async function fetchOverviewData() {
   if (!projectId.value) return
   overviewLoading.value = true
   try {
-    await Promise.all([loadOverviewSummary(), loadConstructionProgress()])
+    await loadOverviewSummary()
   } finally {
     overviewLoading.value = false
   }
@@ -88,21 +87,6 @@ async function loadOverviewSummary() {
     else console.warn('数据总览接口异常：', res.msg)
   } catch (error) {
     console.error('数据总览请求失败：', error)
-  }
-}
-
-/**
- * 拉取施工明细，供右上角进度表按四类工程汇总。
- *
- * @returns {Promise<void>}
- */
-async function loadConstructionProgress() {
-  try {
-    const res = await getConstructionData(projectId.value)
-    if (res.code === 200) constructionData.value = res.data
-    else console.warn('施工明细接口异常：', res.msg)
-  } catch (error) {
-    console.error('施工明细请求失败：', error)
   }
 }
 
