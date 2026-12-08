@@ -18,7 +18,7 @@
             :loading="recalculating"
             @click="handleRecalculateAll"
           >
-            重计算全部数据
+            重新计算当前类型数据
           </el-button>
         </div>
       </div>
@@ -200,7 +200,7 @@ const taskSectionRef = ref(null)
 const tableMaxHeight = ref(2000)
 let tableResizeObserver
 
-// 全量重新计算前的任务状态检查
+// 当前任务类型重新计算前的任务状态检查
 const RUNNING_STATUSES = ['PENDING', 'DISPATCHED', 'PROCESSING', 'EXCHANGE']
 const recalculateCheckLoading = ref(true)
 const recalculateCheckFailed = ref(false)
@@ -353,6 +353,7 @@ const handleReset = () => {
 
 const handleTabChange = () => {
   handleSearch()
+  checkRecalculateAvailability()
 }
 
 const handleSizeChange = (size) => {
@@ -366,7 +367,7 @@ const handleCurrentChange = (page) => {
   getList()
 }
 
-// 分别检查四类任务的所有进行中状态，避免分页导致遗漏
+// 仅检查当前 Tab 对应类型的所有进行中状态，避免分页导致遗漏
 const checkRecalculateAvailability = async () => {
   if (!projectId) {
     recalculateCheckFailed.value = true
@@ -377,18 +378,14 @@ const checkRecalculateAvailability = async () => {
   recalculateCheckLoading.value = true
   recalculateCheckFailed.value = false
   try {
-    const requests = []
-    for (const taskType of [1, 2, 3, 4]) {
-      for (const status of RUNNING_STATUSES) {
-        requests.push(api.getTaskData({
-          pageNo: 1,
-          pageSize: 1,
-          projectId: Number(projectId),
-          taskType,
-          status,
-        }))
-      }
-    }
+    const taskType = Number(activeTab.value)
+    const requests = RUNNING_STATUSES.map((status) => api.getTaskData({
+      pageNo: 1,
+      pageSize: 1,
+      projectId: Number(projectId),
+      taskType,
+      status,
+    }))
 
     const results = await Promise.all(requests)
     results.forEach((res) => {
@@ -403,7 +400,7 @@ const checkRecalculateAvailability = async () => {
     })
     return !hasRunningTasks.value
   } catch (error) {
-    console.error('检查全量重新计算条件失败:', error)
+    console.error('检查当前类型重新计算条件失败:', error)
     recalculateCheckFailed.value = true
     ElMessage.error(error?.message || '检查计算任务状态失败，请刷新页面重试')
     return false
@@ -428,7 +425,7 @@ const handleRecalculateAll = async () => {
     }
 
     await ElMessageBox.confirm(
-      '点击重新计算后会清除目前所有数据进行计算，是否删除后重新计算？',
+      '点击重新计算后会清除当前类型的数据并重新计算，是否继续？',
       '提示',
       {
         type: 'warning',
@@ -438,7 +435,7 @@ const handleRecalculateAll = async () => {
       },
     )
 
-    const res = await api.recalculateProject({ projectId: Number(projectId) })
+    const res = await api.recalculateProject({ projectId: Number(projectId), type: Number(activeTab.value) })
     if (res?.code !== 200) {
       throw new Error(res?.msg || '发起重新计算失败')
     }
@@ -447,7 +444,7 @@ const handleRecalculateAll = async () => {
     await Promise.all([getList(), checkRecalculateAvailability()])
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
-    console.error('发起全量重新计算失败:', error)
+    console.error('发起当前类型重新计算失败:', error)
     ElMessage.error(error?.message || '发起重新计算失败')
   } finally {
     recalculating.value = false
