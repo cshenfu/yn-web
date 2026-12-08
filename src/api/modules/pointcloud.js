@@ -75,3 +75,21 @@ export async function getConstructionData(projectId) {
         `/admin-api/det/overview/construction-data?projectId=${projectId}`,
     );
 }
+
+
+/**
+ * 按道路类型与路段名称获取道路设计数据。
+ * 接口返回的部分字段可能是 JSON 字符串，由调用方统一解析。
+ *
+ * @param {{roadName: string, roadTypeId: number|string}} params
+ * @returns {Promise<object>} 道路设计数据响应
+ */
+export async function getRoadTypeData(params) {
+  return await publicService.get(
+    '/admin-api/det/design-road/getByRoadTypeId',
+    {
+      roadName: params.roadName,
+      roadTypeId: params.roadTypeId,
+    },
+  )
+}
