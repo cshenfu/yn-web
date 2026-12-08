@@ -419,7 +419,7 @@ const handleRecalculateAll = async () => {
     const canRecalculate = await checkRecalculateAvailability()
     if (!canRecalculate) {
       if (hasRunningTasks.value) {
-        ElMessage.warning('当前项目存在未完成的计算任务，请等待任务结束后再重新计算')
+        ElMessage.warning('当前类型存在未完成的计算任务，请等待任务结束后再重新计算')
       }
       return
     }
