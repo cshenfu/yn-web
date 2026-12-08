@@ -285,7 +285,7 @@ const handleGenerateReport = async (row) => {
       : await api.createReport({ projectId: Number(projectId) })
     const payload = response?.data && typeof response.data === 'object' ? response.data : response
     const successfulCode = payload?.code === undefined || Number(payload.code) === 0 || Number(payload.code) === 200
-    const successfulData = payload?.data === undefined || payload?.data === true || payload?.success === true
+    const successfulData = payload?.data !== false && payload?.success !== false
     if (!successfulCode || !successfulData) throw new Error(payload?.msg || payload?.message || '报告生成请求失败')
     ElMessage.success(hasGenerated ? '已提交报告重新生成任务' : '已提交报告生成任务')
     await getReportList()
