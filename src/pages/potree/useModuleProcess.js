@@ -85,6 +85,42 @@ const SUBSTATION_BUILD_CODE_MAP = {
  * @param {*} list - callBackDTOList
  * @returns {boolean} 二维数组且至少有一组含 earthwork_volume
  */
+/**
+ * 将道路设计接口中以 JSON 字符串返回的字段解析为真正的数组 / 对象。
+ * 解析失败时保留原值，便于在控制台查看后端原始数据。
+ *
+ * @param {object} response - getByRoadTypeId 接口响应
+ * @returns {object} JSON 字段已解析的响应副本
+ */
+const normalizeRoadTypeResponse = (response) => {
+  if (!response || typeof response !== 'object') return response
+
+  const source = response.data
+  if (!source || typeof source !== 'object') return response
+
+  const jsonFields = [
+    'verticalElevationByName',
+    'constructionSequence',
+    'earthworkVolumeByName',
+  ]
+  const normalizedData = { ...source }
+
+  jsonFields.forEach((field) => {
+    const value = normalizedData[field]
+    if (typeof value !== 'string') return
+    try {
+      normalizedData[field] = JSON.parse(value)
+    } catch (error) {
+      console.warn(`[getByRoadTypeId] ${field} 不是有效 JSON 字符串，保留原始值`, error)
+    }
+  })
+
+  return {
+    ...response,
+    data: normalizedData,
+  }
+}
+
 const isEarthworkMultiGroup = (list) =>
   Array.isArray(list)
   && list.length > 0
@@ -163,6 +199,9 @@ export function useModuleProcess(options) {
   const splitCompareActive = ref(false)
 
   let roadData = {}
+  // 道路设计详情及新接口响应缓存：仅用于本阶段查看接口数据，不参与工序选项改动。
+  let roadDesignDetail = null
+  const roadTypeResponseCache = new Map()
   let moduleEnterSeq = 0
   let processLoadSeq = 0
 
@@ -350,6 +389,57 @@ export function useModuleProcess(options) {
     }
     if (splitCompareActive.value) forceExitSplitCompare()
     applyCloudOverlay()
+  }
+
+  /**
+   * 根据当前道路名称，从项目道路类型数据中找到对应 ID，并请求新接口。
+   * 本阶段只将字符串 JSON 字段解析后输出到控制台，不改变现有工序下拉框和点云数据流程。
+   *
+   * @returns {Promise<object|null>} 解析后的道路设计数据
+   */
+  const loadRoadTypeDebugData = async () => {
+    const roadName = String(selectedEntity.value ?? '').trim()
+    if (currentPageType.value !== 'road' || !roadName) return null
+
+    const cached = roadTypeResponseCache.get(roadName)
+    if (cached) return cached
+
+    const roadTypes = Array.isArray(roadDesignDetail?.roadTypes)
+      ? roadDesignDetail.roadTypes
+      : []
+    if (!roadTypes.length) {
+      console.warn('[getByRoadTypeId] 项目道路类型数据为空，无法确定 roadTypeId', {
+        roadName,
+        roadDesignDetail,
+      })
+      return null
+    }
+
+    const isReconstructionRoad = roadName.toUpperCase().startsWith('G')
+    const expectedDesc = isReconstructionRoad ? '改扩建道路' : '新建场内道路'
+    const matchedRoadType = roadTypes.find((item) =>
+      String(item?.roadTypeDesc ?? '').includes(expectedDesc),
+    ) || roadTypes.find((item) =>
+      Number(item?.roadType) === (isReconstructionRoad ? 3 : 1),
+    )
+
+    if (matchedRoadType?.id == null) {
+      console.warn('[getByRoadTypeId] 未找到当前道路对应的 roadTypeId', {
+        roadName,
+        expectedDesc,
+        roadTypes,
+      })
+      return null
+    }
+
+    const response = await api.getRoadTypeData({
+      roadName,
+      roadTypeId: matchedRoadType.id,
+    })
+    const normalized = normalizeRoadTypeResponse(response)
+    roadTypeResponseCache.set(roadName, normalized)
+    console.log('[getByRoadTypeId] JSON 化后的道路设计数据：', normalized)
+    return normalized
   }
 
   const fetchRoadProcessData = (processCode) => {
@@ -583,6 +673,10 @@ export function useModuleProcess(options) {
     const entityKey = getCurrentEntityKey()
     resetCloudIfEntityChanged(entityKey)
     try {
+      if (currentPageType.value === 'road') {
+        await loadRoadTypeDebugData()
+        if (seq !== processLoadSeq) return
+      }
       await loadProcessData(seq, processCode)
     } catch (err) {
       handleProcessLoadError(seq, entityKey, err)
@@ -663,6 +757,19 @@ export function useModuleProcess(options) {
    */
   const loadModuleMeta = async () => {
     await loadExistTaskData()
+    if (currentPageType.value === 'road') {
+      try {
+        const response = await projectApi.getRoadDetail(route.query.projectId)
+        roadDesignDetail = response?.data ?? null
+        roadTypeResponseCache.clear()
+      } catch (error) {
+        roadDesignDetail = null
+        console.warn('[getByRoadTypeId] 获取项目道路类型数据失败', error)
+      }
+    } else {
+      roadDesignDetail = null
+      roadTypeResponseCache.clear()
+    }
   }
 
   /**
