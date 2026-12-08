@@ -23,9 +23,9 @@
         <template #default="{ row }">{{ formatFinishDate(row.endDate) }}</template>
       </el-table-column>
 
-      <el-table-column label="单价库管理" width="120">
+      <el-table-column label="价格" width="100">
         <template #default="{ row }">
-          <span class="price-link" @click="emit('price-setting', row)">设置</span>
+          <span :class="['status-text', isPriceSet(row) ? 'status-success' : 'status-warning']">{{ isPriceSet(row) ? '已设置' : '未设置' }}</span>
         </template>
       </el-table-column>
 
@@ -36,23 +36,23 @@
         width="140"
       >
         <template #default="{ row }">
-          <span
-            v-if="row[report.pathKey]"
-            class="download-link"
-            @click="handleDownload(report.type, row)"
-          >
-            <el-icon class="download-icon"><Download /></el-icon>
+          <span v-if="isGenerating(row)" class="status-text status-warning">生成中</span>
+          <span v-else-if="row[report.pathKey]" class="download-link" @click="handleDownload(report.type, row)">
+            <el-icon class="download-icon"><CircleCheckFilled /></el-icon>
             下载报告
           </span>
-          <span v-else class="pending-text">待生成</span>
+          <span v-else class="status-text status-warning">未生成</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="120" fixed="right">
+      <el-table-column label="操作" width="190" fixed="right">
         <template #default="{ row }">
-          <span class="action-link" @click="emit('generate', row)">
-            {{ hasGeneratedReport(row) ? '重新生成' : '一键生成' }}
-          </span>
+          <div class="operation-actions">
+            <el-button link type="primary" @click="emit('price-setting', row)">价格设置</el-button>
+            <el-button link type="primary" :disabled="isGenerating(row)" @click="emit('generate', row)">
+              {{ isGenerating(row) ? '生成中' : (hasGeneratedReport(row) ? '重新生成' : '一键生成') }}
+            </el-button>
+          </div>
         </template>
       </el-table-column>
 
@@ -77,7 +77,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { Download } from '@element-plus/icons-vue'
+import { CircleCheckFilled } from '@element-plus/icons-vue'
 import {
   buildRegionNameMap,
   formatProjectLocation,
@@ -96,11 +96,14 @@ const props = defineProps({
     default: () => ({ pageNum: 1, pageSize: 10, total: 0 }),
   },
   loading: { type: Boolean, default: false },
+  generatingProjectIds: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['page-change', 'price-setting', 'download', 'generate'])
 
 const regionNameMap = computed(() => buildRegionNameMap(props.areaCodeOptions))
+const isPriceSet = (row) => Boolean(row.priceSetFlag)
+const isGenerating = (row) => props.generatingProjectIds.includes(String(row.projectId ?? row.id))
 
 /**
  * 生成位置文案，区域字典缺失时依次回退到接口 location / address。
@@ -208,45 +211,28 @@ const handleCurrentChange = (page) => {
   padding-left: 24px;
 }
 
-.price-link {
-  color: #9ca1a7;
-  cursor: pointer;
-}
-
-.price-link:hover {
-  color: #1169f5;
-}
+.status-text { font-size: 14px; }
+.status-success { color: #16a34a; }
+.status-warning, .pending-text { color: #e99a25; }
 
 .download-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #081422;
+  color: #4b5563;
   cursor: pointer;
 }
 
-.download-link:hover {
-  color: #1169f5;
-}
+.download-link:hover { color: #374151; }
 
-.download-icon {
-  font-size: 16px;
-  color: #0958d9;
-}
+.download-icon { font-size: 16px; color: #16a34a; }
 
 .pending-text {
   color: #9ca1a7;
 }
 
-.action-link {
-  color: #0052d9;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.action-link:hover {
-  opacity: 0.8;
-}
+.operation-actions { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.operation-actions :deep(.el-button) { margin-left: 0; font-size: 13px; }
 
 .table-empty {
   padding: 40px 0;
