@@ -1071,7 +1071,8 @@ export function useIndicatorLayers(options) {
     if (!val) return
     const road = getRoadData()
     indicatorLegend.value = buildIndicatorLegend(val, resolveLegendData(val))
-    if (val === 'road_width') loadWidthLines(road.width?.geojson)
+    if (val === 'enclosure_length') loadCenterLines(road.enclosure_length?.geojson)
+    else if (val === 'road_width') loadWidthLines(road.width?.geojson)
     else if (val === 'road_thickness' || val === 'thickness') {
       loadThicknessSpheres(road.thickness?.geojson)
     } else if (val === 'longitudinal_elevation') {
