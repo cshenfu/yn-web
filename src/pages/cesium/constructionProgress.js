@@ -55,7 +55,7 @@ function buildDomainRow(domain, monthlyData) {
     label: domain.label,
     startDate: firstRecord?.month || '-',
     endDate: completedRecord?.month || '-',
-    progressText: firstRecord || records.length
+    progressText: records.length
       ? `${records[records.length - 1].progress}%`
       : '--',
   }
@@ -69,7 +69,7 @@ function buildDomainRow(domain, monthlyData) {
  */
 function normalizeMonth(value) {
   if (typeof value !== 'string') return ''
-  const matched = value.trim().match(/^(\\d{4})[-/](\\d{1,2})/)
+  const matched = value.trim().match(/^(\d{4})[-/](\d{1,2})/)
   return matched ? `${matched[1]}-${String(matched[2]).padStart(2, '0')}` : ''
 }
 
