@@ -217,9 +217,9 @@ export async function getTaskData(data) {
   return await publicService.post(`/admin-api/det/task/page`,data);
 }
 
-// 发起项目全部数据重新计算
-export async function recalculateProject(data) {
-  return await publicService.post('/admin-api/det/task/recalculate', data);
+// 按当前任务类型发起项目数据重新计算；type 不传时由后端执行全部重算
+export async function recalculateProject(params) {
+  return await publicService.post('/admin-api/det/task/recalculate', null, { params });
 }
 
 // 取消计算任务
