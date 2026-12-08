@@ -13,7 +13,7 @@ const props = defineProps({
   isMobile: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['snapshot-change', 'progress-position'])
+const emit = defineEmits(['snapshot-change', 'progress-position', 'timeline-hover'])
 
 /** 每帧播放间隔（ms） */
 const PLAY_INTERVAL = 2000
@@ -203,22 +203,21 @@ async function requestSnapshot(date) {
       timelineLoaded.value = true
       snapshotData.value = dimensions ?? []
       dataDates.value = new Set(Array.isArray(respDataDates) ? respDataDates : [])
-      const responseDateIndex = availableDates.value.indexOf(respDate)
-      if (responseDateIndex >= 0) {
-        currentIndex.value = responseDateIndex
-      } else if (availableDates.value.length) {
-        // 接口未传 date 时可能默认返回当天，但当天不一定属于 dataDates。
-        // 时间轴只允许播放 dataDates 中的日期，因此首帧必须同步请求第一条有效日期，
-        // 不能把默认当天的 dimensions 错当成当前时间轴日期的数据。
-        currentIndex.value = 0
-        const firstAvailableDate = availableDates.value[0]
-        if (firstAvailableDate && firstAvailableDate !== respDate) {
-          await requestSnapshot(firstAvailableDate)
+      // 首次进入施工进度页时定位到最新的有效施工日期；
+      // 用户拖动或选择日期后，则保持请求的目标日期。
+      const targetDate = date || availableDates.value[availableDates.value.length - 1] || respDate
+      const targetDateIndex = availableDates.value.indexOf(targetDate)
+      if (targetDateIndex >= 0) {
+        currentIndex.value = targetDateIndex
+        if (!date && targetDate !== respDate) {
+          await requestSnapshot(targetDate)
           return
         }
+      } else if (availableDates.value.length) {
+        currentIndex.value = availableDates.value.length - 1
       }
       emit('snapshot-change', {
-        date: respDate || date || '',
+        date: respDate || targetDate || '',
         dimensions: snapshotData.value,
       })
     } else {
@@ -314,8 +313,13 @@ function onRangeMove(event) {
   hoverIndex.value = Math.round(ratio * totalDays.value)
 }
 
+function onRangeEnter() {
+  emit('timeline-hover', true)
+}
+
 function onRangeLeave() {
   hoverIndex.value = -1
+  emit('timeline-hover', false)
 }
 
 /* ---------- 生命周期 ---------- */
@@ -410,6 +414,7 @@ defineExpose({ reload, play: startPlay, pause: stopPlay })
 
         <div
           class="timeline-range-wrap"
+          @mouseenter="onRangeEnter"
           @mousemove="onRangeMove"
           @mouseleave="onRangeLeave"
         >
