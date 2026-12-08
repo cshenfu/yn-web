@@ -160,6 +160,12 @@ export async function getFileList(data) {
   return await publicService.get(`/admin-api/det/big/file/getFileListByProjectIdAndType`,data);
 }
 
+
+// 文件管理分页查询
+export async function getBigFilePage(params) {
+  return await publicService.get('/admin-api/det/big/file/page', params);
+}
+
 // 保存文件处理
 export async function saveBigFile(data) {
   return await publicService.post('/admin-api/det/big/file/saveDetNewFileProcess', data);
