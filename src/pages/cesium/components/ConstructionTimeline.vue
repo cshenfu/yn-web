@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getTimeLineData } from '@/api/modules/pointcloud'
 
 defineOptions({ name: 'ConstructionTimeline' })
@@ -13,7 +13,7 @@ const props = defineProps({
   isMobile: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['snapshot-change'])
+const emit = defineEmits(['snapshot-change', 'progress-position'])
 
 /** 每帧播放间隔（ms） */
 const PLAY_INTERVAL = 2000
@@ -287,6 +287,18 @@ function onRangeChange(event) {
   requestSnapshot(currentDate.value)
 }
 
+/** 将工作量面板锚定到时间轴当前进度点的正上方。 */
+async function emitProgressPosition() {
+  await nextTick()
+  const el = rangeRef.value
+  if (!el || !props.active) return
+  const rect = el.getBoundingClientRect()
+  const ratio = totalDays.value > 0 ? currentIndex.value / totalDays.value : 0
+  const inset = 7
+  const left = rect.left + inset + (rect.width - inset * 2) * ratio
+  emit('progress-position', { left, top: rect.top })
+}
+
 /* ---------- 悬停 ---------- */
 function onRangeMove(event) {
   const el = rangeRef.value
@@ -306,6 +318,16 @@ function onRangeLeave() {
 
 /* ---------- 生命周期 ---------- */
 watch(
+  [currentIndex, () => props.active, timelinePercent],
+  () => emitProgressPosition(),
+  { flush: 'post' }
+)
+
+function onWindowResize() {
+  emitProgressPosition()
+}
+
+watch(
   () => props.active,
   async (active) => {
     if (active) {
@@ -317,6 +339,11 @@ watch(
   },
   { immediate: true }
 )
+
+onMounted(() => {
+  window.addEventListener('resize', onWindowResize)
+  emitProgressPosition()
+})
 
 watch(
   () => props.projectId,
@@ -333,6 +360,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize)
   stopPlay()
   closeCalendar()
 })
