@@ -589,6 +589,21 @@ export function useIndicatorLayers(options) {
     pathOffsetMeshes = buildPathOffsetMeshes(geojson, viewer, {
       allowedLabels: null,
       showAreaLabel: false,
+      onFeatureClick: (feature, screenX, screenY) => {
+        const properties = feature?.properties ?? {}
+        earthworkZone.value = {
+          visible: true,
+          x: screenX,
+          y: screenY - 58,
+          type: 'platform',
+          color: properties.color ?? '#FF8800',
+          label: properties.label ?? properties.name ?? '未命名范围',
+          valueText: '',
+        }
+        stopZoneTagTracking()
+        zoneTagCenter = null
+      },
+      onFeatureMiss: () => closeEarthworkZone(),
     })
   }
 
