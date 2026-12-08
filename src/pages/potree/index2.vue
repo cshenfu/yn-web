@@ -90,11 +90,11 @@
     >
       <div
         class="zone-tag__bar"
-        :style="{ background: earthworkZone.type === 'cut' ? '#266FFF' : '#FF4444' }"
+        :style="{ background: earthworkZone.color || (earthworkZone.type === 'cut' ? '#266FFF' : '#FF4444') }"
       ></div>
       <div class="zone-tag__content">
         <div class="zone-tag__label">{{ earthworkZone.label }}</div>
-        <div class="zone-tag__area">{{ earthworkZone.valueText }}</div>
+        <div v-if="earthworkZone.valueText" class="zone-tag__area">{{ earthworkZone.valueText }}</div>
       </div>
     </div>
 
