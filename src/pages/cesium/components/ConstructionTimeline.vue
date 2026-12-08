@@ -38,6 +38,7 @@ const timelinePercent = computed(() => (
 
 /* ---------- 悬停 popup ---------- */
 const rangeRef = ref(null)
+const timelineBarRef = ref(null)
 const hoverIndex = ref(-1)
 const hoverRatio = ref(0)
 
@@ -293,10 +294,11 @@ async function emitProgressPosition() {
   const el = rangeRef.value
   if (!el || !props.active) return
   const rect = el.getBoundingClientRect()
+  const barRect = timelineBarRef.value?.getBoundingClientRect()
   const ratio = totalDays.value > 0 ? currentIndex.value / totalDays.value : 0
   const inset = 7
   const left = rect.left + inset + (rect.width - inset * 2) * ratio
-  emit('progress-position', { left, top: rect.top })
+  emit('progress-position', { left, top: barRect?.top ?? rect.top })
 }
 
 /* ---------- 悬停 ---------- */
@@ -378,6 +380,7 @@ defineExpose({ reload, play: startPlay, pause: stopPlay })
   <transition name="fade">
     <div
       v-if="active"
+      ref="timelineBarRef"
       :class="['timeline-bar', { 'is-mobile': isMobile }]"
       :style="{ '--progress': timelinePercent + '%' }"
     >
