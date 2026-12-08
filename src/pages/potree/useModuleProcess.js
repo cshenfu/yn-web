@@ -432,14 +432,24 @@ export function useModuleProcess(options) {
       return null
     }
 
-    const response = await api.getRoadTypeData({
-      roadName,
-      roadTypeId: matchedRoadType.id,
-    })
-    const normalized = normalizeRoadTypeResponse(response)
-    roadTypeResponseCache.set(roadName, normalized)
-    console.log('[getByRoadTypeId] JSON 化后的道路设计数据：', normalized)
-    return normalized
+    try {
+      const response = await api.getRoadTypeData({
+        roadName,
+        roadTypeId: matchedRoadType.id,
+      })
+      const normalized = normalizeRoadTypeResponse(response)
+      roadTypeResponseCache.set(roadName, normalized)
+      console.log('[getByRoadTypeId] JSON 化后的道路设计数据：', normalized)
+      return normalized
+    } catch (error) {
+      // 新接口当前仅用于数据结构检查，失败时不能阻断原有道路工序数据加载。
+      console.error('[getByRoadTypeId] 请求道路设计数据失败：', {
+        roadName,
+        roadTypeId: matchedRoadType.id,
+        error,
+      })
+      return null
+    }
   }
 
   const fetchRoadProcessData = (processCode) => {
