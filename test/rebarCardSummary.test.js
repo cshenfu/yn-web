@@ -192,32 +192,41 @@ test('cloud toggle only changes that side of rebar groups', () => {
   assert.deepEqual(afterOn, ['rebar.bottom.radial', 'rebar.bottom.circular'])
 })
 
-test('clicked rebar popup shows diameter and length only', () => {
+test('clicked rebar popup shows diameter, length and trace id', () => {
   assert.deepEqual(
     rebarBarPopupContent({
       rebarType: 'circular',
       diameterMm: 40.113,
       lengthM: 23.179,
       indicatorName: '上层环向筋',
+      traceId: 'top:circular:17',
     }),
-    { title: '环向钢筋', diameterText: '40.113mm', lengthText: '23.179m' },
+    {
+      title: '环向钢筋',
+      diameterText: '40.113mm',
+      lengthText: '23.179m',
+      traceText: 'top:circular:17',
+    },
   )
   const radial = rebarBarPopupContent({
     rebarType: 'radial',
     diameterMm: 32,
     lengthM: 7.662,
+    traceId: 'bottom:radial:281',
   })
   assert.equal(radial.title, '纵向钢筋')
   assert.equal(radial.diameterText, '32mm')
   assert.equal(radial.lengthText, '7.662m')
+  assert.equal(radial.traceText, 'bottom:radial:281')
   assert.deepEqual(
     rebarBarPopupContent({ indicatorName: '下层径向筋' }),
-    { title: '纵向钢筋', diameterText: '-', lengthText: '-' },
+    { title: '纵向钢筋', diameterText: '-', lengthText: '-', traceText: '-' },
   )
   assert.deepEqual(rebarBarPopupContent(null), {
     title: '钢筋',
     diameterText: '-',
     lengthText: '-',
+    traceText: '-',
   })
 })
 

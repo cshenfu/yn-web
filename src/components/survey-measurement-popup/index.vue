@@ -16,6 +16,10 @@
         <span class="smp__stat-label">长度：</span>
         <span class="smp__stat-num">{{ rebarBar.lengthText }}</span>
       </div>
+      <div class="smp__stat smp__stat--trace">
+        <span class="smp__stat-label">编号：</span>
+        <span class="smp__stat-num smp__trace-value">{{ rebarBar.traceText }}</span>
+      </div>
     </div>
 
     <div v-if="isRebarBar" class="smp__table-wrap">
@@ -946,6 +950,14 @@ function summaryDesignClass(row) {
 }
 .smp__stats--pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.smp__stat--trace {
+  grid-column: 1 / -1;
+  user-select: text;
+}
+.smp__trace-value {
+  word-break: break-all;
+  white-space: normal;
 }
 .smp__stat {
   display: flex;

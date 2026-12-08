@@ -127,13 +127,15 @@ function rebarBarTitle(properties) {
  * 单根钢筋气泡的标题、直径和长度。采样表不在这里填。
  *
  * @param {object|null|undefined} properties - geometry.properties
- * @returns {{title: string, diameterText: string, lengthText: string}} 展示文案
+ * @returns {{title: string, diameterText: string, lengthText: string, traceText: string}} 展示文案
  */
 export function rebarBarPopupContent(properties) {
+  const traceId = properties?.traceId
   return {
     title: rebarBarTitle(properties),
     diameterText: formatRebarMeasure(properties?.diameterMm, 'mm'),
     lengthText: formatRebarMeasure(properties?.lengthM, 'm'),
+    traceText: traceId == null || traceId === '' ? '-' : String(traceId),
   }
 }
 
