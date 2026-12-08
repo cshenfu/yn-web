@@ -225,9 +225,22 @@ export function useModuleProcess(options) {
     )
   })
 
-  const indicatorOptions = computed(() =>
-    buildIndicatorOptions(currentGroupedData.value),
-  )
+  /**
+   * 道路基层 / 面层不进行土石方对比。
+   * 工序名称来自施工任务列表，按名称判断，避免依赖后端工序编码。
+   */
+  const isRoadSurfaceProcess = computed(() => {
+    if (currentPageType.value !== 'road') return false
+    const processLabel = getSelectOptionLabel(processOptions, selectedProcess.value)
+    return processLabel.includes('基层') || processLabel.includes('面层')
+  })
+
+  const indicatorOptions = computed(() => {
+    const options = buildIndicatorOptions(currentGroupedData.value)
+    return isRoadSurfaceProcess.value
+      ? options.filter((option) => option.value !== 'earthwork')
+      : options
+  })
 
   const surveyPanelVisible = computed(() =>
     !!selectedIndicator.value
