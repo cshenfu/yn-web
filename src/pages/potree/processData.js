@@ -14,6 +14,7 @@ const GEOM_TYPE_MAP = {
   thickness: 'Point',
   longitudinal_elevation: 'Point',
   center_offset: 'LineString',
+  enclosure_length: 'LineString',
   path_offset: 'Polygon',
   wall_overlay: 'Polygon',
   building_area: 'Polygon',
@@ -40,6 +41,7 @@ export const INDICATOR_CODE_TO_OPTION = {
   building_area: { label: '建筑面积', value: 'building_area' },
   retaining_wall: { label: '挡墙', value: 'retaining_wall' },
   wall_length: { label: '长度', value: 'wall_length' },
+  enclosure_length: { label: '围墙轮廓', value: 'enclosure_length' },
   wall_material_qty: { label: '材料工程量', value: 'wall_material_qty' },
   wall_overlay: { label: '挡墙叠图', value: 'wall_overlay' },
 }
@@ -251,6 +253,33 @@ function resolveGeometryType(code, geomType, coordinates) {
     : 'MultiPolygon'
 }
 
+/**
+ * 围墙接口将闭合边界以 Polygon ring 形式返回；前端只取 XY，
+ * 转为 LineString，并确保末点与首点相同，不使用接口中的 Z。
+ *
+ * @param {Array} coordinates - Polygon/MultiPolygon 坐标
+ * @returns {number[][]} 闭合的二维坐标
+ */
+function normalizeEnclosureLineCoordinates(coordinates) {
+  const ring = Array.isArray(coordinates?.[0]?.[0])
+    ? coordinates[0]
+    : coordinates
+  if (!Array.isArray(ring)) return []
+
+  const points = ring
+    .filter((point) => Array.isArray(point) && point.length >= 2)
+    .map(([x, y]) => [Number(x), Number(y)])
+    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+
+  if (points.length < 2) return []
+  const first = points[0]
+  const last = points[points.length - 1]
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    points.push([...first])
+  }
+  return points
+}
+
 function buildGeoJsonFeature(code, geomType, item) {
   return {
     type: 'Feature',
@@ -281,7 +310,16 @@ export function buildRoadData(grouped) {
       geojson: {
         type: 'FeatureCollection',
         features: (entry.geometry ?? []).map((item) => {
-          const feature = buildGeoJsonFeature(code, geomType, item)
+          const feature = code === 'enclosure_length'
+            ? {
+                type: 'Feature',
+                geometry: {
+                  type: 'LineString',
+                  coordinates: normalizeEnclosureLineCoordinates(item.coordinates),
+                },
+                properties: item.properties ?? {},
+              }
+            : buildGeoJsonFeature(code, geomType, item)
           if (code === 'building_area') {
             const measurement = item?.properties?.measurement
             feature.properties = {
