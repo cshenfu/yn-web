@@ -39,25 +39,8 @@
           @remove="handleUploadRemove"
           @error="handleUploadError"
         />
-  
-        <div
-          v-if="validationErrors.length"
-          class="validation-errors"
-          role="alert"
-        >
-          <div
-            v-for="(message, index) in validationErrors"
-            :key="`${index}-${message}`"
-            class="validation-error"
-          >
-            <el-icon class="warning-icon">
-              <WarningFilled />
-            </el-icon>
-            <span>{{ message }}</span>
-          </div>
-        </div>
       </div>
-  
+
       <template #footer>
         <div class="dialog-footer">
           <el-button
@@ -83,11 +66,8 @@
   <script setup>
   import { computed, ref, watch } from 'vue'
   import { ElMessage } from 'element-plus'
-  import { WarningFilled } from '@element-plus/icons-vue'
   import OmniUploader from '@/components/upload/Upload.vue'
   import { putPriceExcel } from '@/api/modules/report'
-  import { validatePriceLibraryFile } from './PriceLibraryValidation'
-  
   const props = defineProps({
     modelValue: {
       type: Boolean,
@@ -109,10 +89,6 @@
       type: String,
       default: '',
     },
-    validator: {
-      type: Function,
-      default: validatePriceLibraryFile,
-    },
   })
   
   const emit = defineEmits([
@@ -120,15 +96,12 @@
     'confirm',
     'cancel',
     'download-template',
-    'validation-error',
   ])
   
   const uploadedFile = ref(null)
   const selectedRawFile = ref(null)
-  const validationErrors = ref([])
   const uploadError = ref('')
   const isUploading = ref(false)
-  const hasValidatedFile = ref(false)
   const closingByConfirm = ref(false)
   
   const dialogVisible = computed({
@@ -150,10 +123,8 @@
   function resetState() {
     uploadedFile.value = null
     selectedRawFile.value = null
-    validationErrors.value = []
     uploadError.value = ''
     isUploading.value = false
-    hasValidatedFile.value = false
     closingByConfirm.value = false
   }
   
@@ -162,59 +133,30 @@
     uploadedFile.value = null
     selectedRawFile.value = null
     uploadError.value = ''
-    validationErrors.value = []
-    hasValidatedFile.value = false
   }
   
   function handleUploadEnd() {
     isUploading.value = false
   }
   
-  async function handleUploadSuccess(dto, file) {
+  function handleUploadSuccess(dto, file) {
     uploadedFile.value = dto
     selectedRawFile.value = file || null
     uploadError.value = ''
-  
-    // 业务规则刻意独立在 priceLibraryValidation.js。
-    // 收到实际模板和规则后，只需要替换 validator 实现。
-    try {
-      const result = await props.validator(file, {
-        dto,
-        row: props.row,
-      })
-      validationErrors.value = normalizeValidationErrors(result)
-    } catch (error) {
-      console.error('价格文件校验失败：', error)
-      validationErrors.value = ['文件读取失败，请确认文件未损坏且格式与模板一致']
-    }
-    hasValidatedFile.value = true
-  
-    if (validationErrors.value.length) {
-      emit('validation-error', validationErrors.value)
-    }
   }
-  
+
   function handleUploadRemove() {
     uploadedFile.value = null
     selectedRawFile.value = null
-    validationErrors.value = []
     uploadError.value = ''
-    hasValidatedFile.value = false
   }
   
   function handleUploadError(error) {
     isUploading.value = false
-    hasValidatedFile.value = false
     uploadError.value = error?.message || '文件上传失败，请重试'
   }
   
-  function normalizeValidationErrors(result) {
-    if (Array.isArray(result)) return result.filter(Boolean).map(String)
-    if (Array.isArray(result?.errors)) {
-      return result.errors.filter(Boolean).map(String)
-    }
-    return []
-  }
+
   
   function handleDownloadTemplate() {
     emit('download-template', props.row)
@@ -239,17 +181,7 @@
       return
     }
   
-    if (!hasValidatedFile.value) {
-      ElMessage.warning('文件校验尚未完成，请稍候')
-      return
-    }
-  
-    if (validationErrors.value.length) {
-      ElMessage.error('价格数据校验未通过，请修改后重新上传')
-      return
-    }
-  
-    if (!selectedRawFile.value) {
+if (!selectedRawFile.value) {
       ElMessage.warning('未获取到原始文件，请重新上传')
       return
     }
@@ -378,28 +310,7 @@
     color: #409eff;
   }
   
-  .validation-errors {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 12px;
-  }
-  
-  .validation-error {
-    display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    color: #f56c6c;
-    font-size: 12px;
-    line-height: 18px;
-  }
-  
-  .warning-icon {
-    flex: 0 0 auto;
-    margin-top: 1px;
-    color: #f0c419;
-    font-size: 17px;
-  }
+
   
   .dialog-footer {
     display: flex;
