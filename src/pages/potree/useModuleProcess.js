@@ -783,7 +783,6 @@ export function useModuleProcess(options) {
     const summary = config ? roadDesignSummary.value?.[config.key] : null
     if (!summary || Number(summary.count) <= 0) return
 
-    const processName = getSelectOptionLabel(processOptions, selectedProcess.value)
     const targetCode = processName === '挡墙' && grouped?.retaining_wall
       ? 'retaining_wall'
       : grouped?.wall_length
