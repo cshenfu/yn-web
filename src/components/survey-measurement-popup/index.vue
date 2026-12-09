@@ -227,7 +227,7 @@
               <template v-else>{{ row.label }}</template>
             </td>
             <td
-              v-if="row.type !== 'group'
+              v-if="row.type !== 'group'"
               class="smp__td"
               :class="summaryCellClass(row)"
               :colspan="row.merged ? 2 : 1"
