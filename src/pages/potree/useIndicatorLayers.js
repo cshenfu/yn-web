@@ -421,8 +421,17 @@ export function useIndicatorLayers(options) {
    * @returns {void}
    */
   const showSummaryCard = (indicator) => {
-    const stats = getSummaryStats(indicator)
+    let stats = getSummaryStats(indicator)
     if (!stats) return
+    if (indicator === 'oil_pool_volume') {
+      const featureProperties = getRoadData()?.oil_pool_volume?.geojson?.features?.[0]?.properties ?? {}
+      stats = {
+        ...stats,
+        area: featureProperties.area,
+        areaUnit: featureProperties.areaUnit ?? 'm²',
+        height: featureProperties.height,
+      }
+    }
     popupApi.measurePopup.value = {
       visible: true,
       x: 0,
@@ -1145,6 +1154,7 @@ export function useIndicatorLayers(options) {
           allowedLabels: null,
           showAreaLabel: true,
           showHeightLabel: true,
+          showVolumeLabel: true,
           labelScale: 0.65,
           extrudeByProperty: true,
           extrudeDepthProperty: 'height',
