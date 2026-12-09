@@ -42,7 +42,7 @@ export const INDICATOR_CODE_TO_OPTION = {
   building_area: { label: '建筑面积', value: 'building_area' },
   retaining_wall: { label: '挡墙', value: 'retaining_wall' },
   wall_length: { label: '长度', value: 'wall_length' },
-  enclosure_length: { label: '围墙轮廓', value: 'enclosure_length' },
+  enclosure_length: { label: '围墙长度', value: 'enclosure_length' },
   wall_material_qty: { label: '材料工程量', value: 'wall_material_qty' },
   wall_overlay: { label: '挡墙叠图', value: 'wall_overlay' },
 }
