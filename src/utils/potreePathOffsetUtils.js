@@ -602,6 +602,10 @@ function buildExtrudedPolygonGeometry(ring, origin, depth) {
 
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  const topVertexCount = indices.length * 2
+  const sideVertexCount = openRing.length * 6
+  geometry.addGroup(0, indices.length, 0)
+  geometry.addGroup(indices.length, indices.length + sideVertexCount, 1)
   geometry.computeVertexNormals()
   return geometry
 }
@@ -681,9 +685,9 @@ function buildPolygonGeometry(ring, origin) {
   * @param {string} label   面的类型名称，显示在第一行
   * @param {number} areaM2  面积（m²），显示在第二行
   */
- function makeAreaLabel(label, areaM2, precision = 1, scale = 1) {
+ function makeAreaLabel(label, areaM2, precision = 1, scale = 1, height = null) {
    // Canvas 分辨率（像素）。比例 4:1 → 世界单位宽:高 = 4:1
-   const W = 512, H = 128
+   const W = 512, H = height != null ? 176 : 128
    const canvas = document.createElement('canvas')
    canvas.width  = W
    canvas.height = H
@@ -718,7 +722,7 @@ function buildPolygonGeometry(ring, origin) {
  
    // 世界单位（米）。宽:高 = 4:1，与 Canvas 比例一致
    // 根据你的场景尺度调整，当前适合 50~200m 俯视距离
-   const planeW = 30 * scale, planeH = 7.5 * scale
+   const planeW = 30 * scale, planeH = (height != null ? 10.5 : 7.5) * scale
    const geometry = new THREE.PlaneGeometry(planeW, planeH)
    const mesh     = new THREE.Mesh(geometry, material)
    mesh.frustumCulled = false
@@ -777,14 +781,29 @@ function buildPolygonGeometry(ring, origin) {
        ? buildFlatPolygonGeometry(ring, origin, geometryOptions.flatZ)
        : buildPolygonGeometry(ring, origin)
    if (!geometry) return null
-   const material = new THREE.MeshBasicMaterial({
-     color: new THREE.Color(colorHex),
+   const baseMaterialOptions = {
      side: THREE.DoubleSide,
      transparent: true,
      opacity,
      depthWrite: false,
      depthTest: false,
-   })
+   }
+   const material = Number.isFinite(Number(geometryOptions.extrusionDepth))
+     && Number(geometryOptions.extrusionDepth) > 0
+     ? [
+       new THREE.MeshBasicMaterial({
+         ...baseMaterialOptions,
+         color: new THREE.Color(colorHex),
+       }),
+       new THREE.MeshBasicMaterial({
+         ...baseMaterialOptions,
+         color: new THREE.Color(colorHex).multiplyScalar(0.55),
+       }),
+     ]
+     : new THREE.MeshBasicMaterial({
+       ...baseMaterialOptions,
+       color: new THREE.Color(colorHex),
+     })
    const mesh = new THREE.Mesh(geometry, material)
    mesh.position.set(origin[0], origin[1], origin[2] ?? 0)
    mesh.frustumCulled = false
@@ -793,7 +812,10 @@ function buildPolygonGeometry(ring, origin) {
      mesh, geometry, material,
      labelMesh: null, labelGeo: null, labelMat: null, labelTex: null,
    }
-   if (showAreaLabel) attachAreaLabel(obj, feature, ring, areaPrecision, geometryOptions.flatZ, geometryOptions.labelScale ?? 1)
+   if (showAreaLabel) attachAreaLabel(
+     obj, feature, ring, areaPrecision, geometryOptions.flatZ,
+     geometryOptions.labelScale ?? 1, geometryOptions.showHeightLabel,
+   )
    return obj
  }
 
@@ -805,7 +827,7 @@ function buildPolygonGeometry(ring, origin) {
   * @param {Array} ring - 外环坐标
   * @returns {void}
   */
- function attachAreaLabel(obj, feature, ring, areaPrecision = 1, flatZ = null, labelScale = 1) {
+ function attachAreaLabel(obj, feature, ring, areaPrecision = 1, flatZ = null, labelScale = 1, showHeightLabel = false) {
    try {
      const areaM2 = feature.properties?.area != null
        ? feature.properties.area
@@ -813,10 +835,11 @@ function buildPolygonGeometry(ring, origin) {
      const centroid = computePolygonCentroid(ring)
     if (!ringHasZ(ring) && Number.isFinite(flatZ)) centroid.z = flatZ
      const { labelMesh, labelGeo, labelMat, labelTex } = makeAreaLabel(
-       feature.properties?.label,
+       feature.properties?.label ?? '事故油池',
        areaM2,
        areaPrecision,
        labelScale,
+       showHeightLabel ? feature.properties?.height : null,
      )
      labelMesh.position.set(centroid.x, centroid.y, centroid.z + Z_OFFSET + 0.2)
      _overlayScene.add(labelMesh)
