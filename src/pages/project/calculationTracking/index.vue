@@ -109,7 +109,7 @@
           <template #default="{ row }">{{ row.calculateStartTime || '-' }}</template>
         </el-table-column>
         <el-table-column prop="calculateFinishTime" label="计算完成时间" min-width="160">
-          <template #default="{ row }">{{ row.calculateFinishTime || '-' }}</template>
+          <template #default="{ row }">{{ row.status === 'COMPLETED' ? (row.calculateFinishTime || '-') : '-' }}</template>
         </el-table-column>
 
         <el-table-column prop="costHours" label="耗时(h)" width="100">
@@ -286,7 +286,7 @@ const getRowSearchTexts = (row) => {
     row.statusDesc || getStatusText(row.status),
     reason,
     row.calculateStartTime || '-',
-    row.calculateFinishTime || '-',
+    row.status === 'COMPLETED' ? (row.calculateFinishTime || '-') : '-',
     cost,
   ]
 }
