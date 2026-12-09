@@ -783,9 +783,14 @@ export function useModuleProcess(options) {
     const summary = config ? roadDesignSummary.value?.[config.key] : null
     if (!summary || Number(summary.count) <= 0) return
 
-    const lengthCodes = ['retaining_wall', 'wall_length', 'center_offset']
-    const existingCode = lengthCodes.find((code) => grouped?.[code])
-    const targetCode = existingCode || 'wall_length'
+    const processName = getSelectOptionLabel(processOptions, selectedProcess.value)
+    const targetCode = processName === '挡墙' && grouped?.retaining_wall
+      ? 'retaining_wall'
+      : grouped?.wall_length
+        ? 'wall_length'
+        : grouped?.center_offset
+          ? 'center_offset'
+          : 'wall_length'
     if (!grouped[targetCode]) {
       grouped[targetCode] = {
         code: targetCode,
@@ -848,10 +853,10 @@ export function useModuleProcess(options) {
     roadData = buildRoadData(grouped)
     roadData.designSummary = roadDesignSummary.value
     foundationData.value = buildFoundationData(grouped)
-    clearCloudOverlaySelection()
+    if (!previousPotree) clearCloudOverlaySelection()
     // 不调用 applyParsedProcessData，避免重新加载 / 清空当前点云。
     applyDefaultIndicator(moduleSelection.value)
-    if (!previousPotree) {
+    if (!previousPotree && !viewerApi.hasPointCloud()) {
       viewerApi.cloudEmptyHint.value = EMPTY_CLOUD_HINT
     } else {
       viewerApi.cloudEmptyHint.value = ''
