@@ -1154,7 +1154,7 @@ export function useIndicatorLayers(options) {
           allowedLabels: null,
           showAreaLabel: true,
           showHeightLabel: true,
-          showVolumeLabel: true,
+          showVolumeLabel: false,
           labelScale: 0.65,
           extrudeByProperty: true,
           extrudeDepthProperty: 'height',
