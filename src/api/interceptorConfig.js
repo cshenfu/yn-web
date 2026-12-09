@@ -47,7 +47,17 @@ export async function responseInterceptor(response, val) {
         }
         if (!(response.data.code === 200 || response.data.code === 1 || response.data.code === 0)) {
             removeLoading();
-            ElMessage.error(response.data.message || response.data.msg)
+            if (response.config.__silentBusinessError) {
+                // 道路切换时的查询接口可能返回“当前路段暂无该类成果”等业务状态，
+                // 不在全局弹出红色错误提示；具体响应仍返回调用方处理。
+                console.warn('[API business response]', {
+                    url,
+                    code: response.data.code,
+                    message: response.data.message || response.data.msg,
+                });
+            } else {
+                ElMessage.error(response.data.message || response.data.msg)
+            }
         }
         if (response.data.code == 401) {
             removeLoading();
