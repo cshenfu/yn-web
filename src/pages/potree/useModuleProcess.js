@@ -521,7 +521,21 @@ export function useModuleProcess(options) {
   })
 
   const indicatorOptions = computed(() => {
-    const options = buildIndicatorOptions(currentGroupedData.value)
+    let options = buildIndicatorOptions(currentGroupedData.value)
+
+    // 挡墙工序本身已包含挡墙成果；若接口还重复返回挡墙叠图指标，
+    // 只隐藏这个重复的下拉选项，不影响挡墙设计数据及其他指标。
+    const isRetainingWallProcess =
+      currentPageType.value === 'road'
+      && getSelectOptionLabel(processOptions, selectedProcess.value).trim() === '挡墙'
+    if (
+      isRetainingWallProcess
+      && currentGroupedData.value?.retaining_wall
+      && currentGroupedData.value?.wall_overlay
+    ) {
+      options = options.filter((option) => option.value !== 'wall_overlay')
+    }
+
     return isRoadSurfaceProcess.value
       ? options.filter((option) => option.value !== 'earthwork')
       : options
@@ -663,7 +677,7 @@ export function useModuleProcess(options) {
         const response = await api.getRoadDesignData({
           projectId: route.query.projectId,
           roadSection: roadName,
-        })
+        }, { __silentBusinessError: true })
         const normalized = normalizeRoadTypeResponse(response)
         if (!normalized?.data) {
           console.warn('[getRoadDesignData] 响应结构无效，保留原始道路工序选项', {
@@ -718,7 +732,7 @@ export function useModuleProcess(options) {
       processCode,
       previousProcessFlag: true,
       ...overrides,
-    })
+    }, { __silentBusinessError: true })
   }
 
   /**
