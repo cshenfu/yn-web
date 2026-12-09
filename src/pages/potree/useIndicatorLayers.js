@@ -1152,8 +1152,8 @@ export function useIndicatorLayers(options) {
       if (viewer && geojson?.features?.length) {
         pathOffsetMeshes = buildPathOffsetMeshes(geojson, viewer, {
           allowedLabels: null,
-          showAreaLabel: true,
-          showHeightLabel: true,
+          showAreaLabel: false,
+          showHeightLabel: false,
           showVolumeLabel: false,
           labelScale: 0.65,
           extrudeByProperty: true,
