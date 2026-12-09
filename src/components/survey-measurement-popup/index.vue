@@ -28,7 +28,7 @@
           <tr>
             <th class="smp__th">采样</th>
             <th class="smp__th">指标</th>
-            <th v-if="!summaryModel.designOnly" class="smp__th">扫描</th>
+            <th class="smp__th">扫描</th>
             <th class="smp__th">设计</th>
           </tr>
         </thead>
@@ -159,7 +159,7 @@
           <tr>
             <th class="smp__th">采样</th>
             <th class="smp__th">指标</th>
-            <th class="smp__th">扫描</th>
+            <th v-if="!summaryModel.designOnly" class="smp__th">扫描</th>
             <th class="smp__th">设计</th>
           </tr>
         </thead>
