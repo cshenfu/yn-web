@@ -708,8 +708,11 @@ function buildPolygonGeometry(ring, origin) {
      ctx.fillText(text, x, y)
    }
  
-   drawText(label,                                W / 2, 36, 30)
-   drawText(`${Number(areaM2).toFixed(precision)} m²`, W / 2, 90, 34)
+   drawText(label,                                W / 2, height != null ? 28 : 36, 28)
+   drawText(`${Number(areaM2).toFixed(precision)} m²`, W / 2, height != null ? 82 : 90, 32)
+   if (height != null && Number.isFinite(Number(height))) {
+     drawText(`高度 ${Number(height).toFixed(2)} m`, W / 2, 136, 28)
+   }
  
    const texture  = new THREE.CanvasTexture(canvas)
    const material = new THREE.MeshBasicMaterial({
@@ -972,7 +975,8 @@ function buildPolygonGeometry(ring, origin) {
    for (const { mesh, geometry, material, labelMesh, labelGeo, labelMat, labelTex } of objects) {
      _overlayScene?.remove(mesh)
      geometry?.dispose()
-     material?.dispose()
+     if (Array.isArray(material)) material.forEach((item) => item?.dispose())
+     else material?.dispose()
  
      if (labelMesh) {
        _overlayScene?.remove(labelMesh)
