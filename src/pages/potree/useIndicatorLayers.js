@@ -1143,21 +1143,14 @@ export function useIndicatorLayers(options) {
       if (viewer && geojson?.features?.length) {
         pathOffsetMeshes = buildPathOffsetMeshes(geojson, viewer, {
           allowedLabels: null,
-          showAreaLabel: false,
+          showAreaLabel: true,
+          showHeightLabel: true,
+          labelScale: 0.65,
           extrudeByProperty: true,
           extrudeDepthProperty: 'height',
-          onFeatureClick: (feature, screenX, screenY) => {
-            popupApi.measurePopup.value = {
-              visible: true,
-              x: screenX,
-              y: screenY,
-              indicator: 'oil_pool_volume',
-              stats: road.oil_pool_volume?.comparisonIndicators?.[0] ?? null,
-              feature,
-            }
-          },
         })
       }
+      // 事故油池只展示固定指标卡，不绑定实体点击弹框。
       showSummaryCard(val)
     }
     else if (val === 'retaining_wall') showSummaryCard(val)
