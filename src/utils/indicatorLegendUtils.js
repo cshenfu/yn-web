@@ -156,7 +156,7 @@ function buildPlatformAreaItems(geojson) {
       ?? properties.name
       ?? properties.featureType
       ?? properties.type
-      ?? `区域${index + 1}`
+      ?? '未命名范围'
     const color = properties.color ?? '#FF8800'
     const key = `${label}::${color}`
     if (seen.has(key)) continue
