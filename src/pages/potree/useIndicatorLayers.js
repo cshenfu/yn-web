@@ -67,6 +67,7 @@ const SUMMARY_CODE_MAP = {
   earthwork: 'earthwork_volume',
   platform_area: 'platform_area',
   building_area: 'building_area',
+  oil_pool_volume: 'oil_pool_volume',
   retaining_wall: 'retaining_wall',
   wall_length: 'wall_length',
   wall_material_qty: 'wall_material_qty',
@@ -1135,6 +1136,11 @@ export function useIndicatorLayers(options) {
     }
     else if (val === 'building_area') {
       loadBuildingAreaMeshes()
+      showSummaryCard(val)
+    } else if (val === 'oil_pool_volume') {
+      if (road.oil_pool_volume?.geojson) {
+        loadPathOffsetMeshes(road.oil_pool_volume.geojson)
+      }
       showSummaryCard(val)
     }
     else if (val === 'retaining_wall') showSummaryCard(val)
