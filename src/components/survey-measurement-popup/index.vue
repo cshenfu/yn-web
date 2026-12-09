@@ -159,7 +159,7 @@
           <tr>
             <th class="smp__th">采样</th>
             <th class="smp__th">指标</th>
-            <th v-if="!summaryModel.designOnly" class="smp__th">扫描</th>
+            <th class="smp__th">扫描</th>
             <th class="smp__th">设计</th>
           </tr>
         </thead>
@@ -227,7 +227,7 @@
               <template v-else>{{ row.label }}</template>
             </td>
             <td
-              v-if="row.type !== 'group' && !summaryModel.designOnly"
+              v-if="row.type !== 'group'
               class="smp__td"
               :class="summaryCellClass(row)"
               :colspan="row.merged ? 2 : 1"
@@ -773,15 +773,15 @@ function buildLengthSummary(stats, sampleName, title, scanLabel = '长度') {
   const lenUnit = stats?.lengthUnit ?? stats?.unit ?? 'm'
   const devUnit = stats?.deviationUnit ?? stats?.unit ?? 'm'
 
-  // 没有施工 / 扫描长度时，只展示设计长度，不生成偏差和校验结果。
+  // 没有施工 / 扫描长度时，施工列仍保留并显示“-”，设计长度正常展示。
   if (!hasConstructionValue) {
     return {
       title,
       sample: sampleName || '-',
       failed: false,
-      designOnly: true,
       rows: [{
         label: scanLabel,
+        scan: '-',
         design: formatWithUnit(stats?.designValue, lenUnit),
       }],
     }
