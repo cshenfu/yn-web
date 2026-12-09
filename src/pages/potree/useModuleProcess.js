@@ -181,7 +181,9 @@ const sumRoadDesignRows = (rows, getHeight, getQuantity) => ({
  * @returns {Promise<object>} 当前道路挡墙统计
  */
 const fetchRetainingWallSummary = async (filePath, roadName) => {
-  if (typeof filePath !== 'string' || !filePath.trim()) return EMPTY_ROAD_DESIGN_TOTAL()
+  if (typeof filePath !== 'string' || !filePath.trim()) {
+    return { ...EMPTY_ROAD_DESIGN_TOTAL(), available: false }
+  }
 
   const response = await fetch(filePath)
   if (!response.ok) throw new Error(`挡墙文件下载失败：HTTP ${response.status}`)
@@ -190,7 +192,7 @@ const fetchRetainingWallSummary = async (filePath, roadName) => {
   const sheetName = workbook.SheetNames.find((name) => name === '道路挡墙工程量')
     || workbook.SheetNames[1]
   const worksheet = sheetName ? workbook.Sheets[sheetName] : null
-  if (!worksheet) return EMPTY_ROAD_DESIGN_TOTAL()
+  if (!worksheet) return { ...EMPTY_ROAD_DESIGN_TOTAL(), available: false }
 
   const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' })
   const targetRoadNo = normalizeRoadNo(roadName)
@@ -199,6 +201,7 @@ const fetchRetainingWallSummary = async (filePath, roadName) => {
   )
 
   return {
+    available: true,
     count: matchedRows.length,
     length: matchedRows.reduce((total, row) => total + roadDesignNumber(row?.[4]), 0),
     height: matchedRows.reduce((total, row) => total + roadDesignNumber(row?.[5]), 0),
@@ -244,7 +247,8 @@ const buildRoadDesignSummary = async (designData, roadName) => {
       roadName,
     )
   } catch (error) {
-    // 挡墙文件解析失败不影响边沟、涵洞数据；挡墙无有效统计时不插入工序。
+    // 挡墙文件无法访问或解析失败时明确标记不可用，不插入挡墙工序；不影响边沟、涵洞。
+    retainingWall = { ...EMPTY_ROAD_DESIGN_TOTAL(), available: false }
     console.warn('[getRoadDesignData] 挡墙文件解析失败：', roadName, error)
   }
 
@@ -449,7 +453,10 @@ export function useModuleProcess(options) {
 
     const hasRoadDesignData = (name) => {
       const config = ROAD_DESIGN_PROCESS_CONFIG.find((item) => item.name === name)
-      return !!config && Number(summary?.[config.key]?.count) > 0
+      if (!config) return false
+      const designSummary = summary?.[config.key]
+      if (name === '挡墙' && designSummary?.available !== true) return false
+      return Number(designSummary?.count) > 0
     }
 
     // 即使施工任务列表里有该工序，只要当前道路没有对应设计记录，也不显示。
