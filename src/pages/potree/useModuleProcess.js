@@ -473,7 +473,8 @@ export function useModuleProcess(options) {
         return
       }
 
-      additions.push({ label: name, value: code })
+      // 该选项仅由道路设计数据补充，任务列表中原本没有真实施工工序成果。
+      additions.push({ label: name, value: code, isDesignOnly: true })
       labels.add(name)
     })
 
@@ -782,26 +783,79 @@ export function useModuleProcess(options) {
     const summary = config ? roadDesignSummary.value?.[config.key] : null
     if (!summary || Number(summary.count) <= 0) return
 
-    ;['retaining_wall', 'wall_length'].forEach((code) => {
-      const entry = grouped?.[code]
-      const stats = entry?.comparisonIndicators ?? entry?.comparisonIndicator
-      if (!stats || typeof stats !== 'object') return
-
-      if (Array.isArray(stats)) {
-        entry.comparisonIndicators = stats.map((item) => ({
-          ...item,
-          designValue: summary.length,
-          lengthUnit: item?.lengthUnit ?? item?.unit ?? 'm',
-        }))
-        return
+    const lengthCodes = ['retaining_wall', 'wall_length', 'center_offset']
+    const existingCode = lengthCodes.find((code) => grouped?.[code])
+    const targetCode = existingCode || 'wall_length'
+    if (!grouped[targetCode]) {
+      grouped[targetCode] = {
+        code: targetCode,
+        name: '长度',
+        comparisonIndicators: {},
+        geometry: [],
+        output_files: [],
       }
+    }
 
-      entry.comparisonIndicators = {
-        ...stats,
+    const entry = grouped[targetCode]
+    const stats = entry.comparisonIndicators ?? entry.comparisonIndicator
+    if (Array.isArray(stats)) {
+      entry.comparisonIndicators = stats.map((item) => ({
+        ...item,
         designValue: summary.length,
-        lengthUnit: stats.lengthUnit ?? stats.unit ?? 'm',
+        lengthUnit: item?.lengthUnit ?? item?.unit ?? 'm',
+      }))
+    } else {
+      entry.comparisonIndicators = {
+        ...(stats && typeof stats === 'object' ? stats : {}),
+        designValue: summary.length,
+        lengthUnit: stats?.lengthUnit ?? stats?.unit ?? 'm',
       }
-    })
+    }
+  }
+
+  /**
+   * 仅由道路设计数据补充的工序没有独立施工成果：
+   * 保留当前道路已经加载的点云，只替换指标数据为设计长度。
+   *
+   * @returns {void}
+   */
+  const applyDesignOnlyRoadProcess = () => {
+    const processName = getSelectOptionLabel(processOptions, selectedProcess.value)
+    const config = ROAD_DESIGN_PROCESS_CONFIG.find((item) => item.name === processName)
+    const summary = config ? roadDesignSummary.value?.[config.key] : null
+    if (!summary || Number(summary.count) <= 0) return
+
+    // 仅当当前点云确实属于当前道路时才复用，避免切换道路后误用上一条道路的点云。
+    const keepCurrentCloud = viewerApi.getLastCloudRoadKey?.() === getCurrentEntityKey()
+    const previousPotree = keepCurrentCloud
+      ? currentGroupedData.value?.potree ?? null
+      : null
+    const grouped = {
+      ...(previousPotree ? { potree: previousPotree } : {}),
+      wall_length: {
+        code: 'wall_length',
+        name: '长度',
+        comparisonIndicators: {
+          designValue: summary.length,
+          lengthUnit: 'm',
+        },
+        geometry: [],
+        output_files: [],
+      },
+    }
+
+    currentGroupedData.value = grouped
+    roadData = buildRoadData(grouped)
+    roadData.designSummary = roadDesignSummary.value
+    foundationData.value = buildFoundationData(grouped)
+    clearCloudOverlaySelection()
+    // 不调用 applyParsedProcessData，避免重新加载 / 清空当前点云。
+    applyDefaultIndicator(moduleSelection.value)
+    if (!previousPotree) {
+      viewerApi.cloudEmptyHint.value = EMPTY_CLOUD_HINT
+    } else {
+      viewerApi.cloudEmptyHint.value = ''
+    }
   }
 
   const applyParsedProcessData = (grouped, potreeUrl) => {
@@ -951,6 +1005,16 @@ export function useModuleProcess(options) {
     resetCloudIfEntityChanged(entityKey)
     try {
       if (currentPageType.value === 'road') {
+        const selectedOption = processOptions.value.find(
+          (item) => String(item.value) === String(processCode),
+        )
+        if (selectedOption?.isDesignOnly) {
+          if (!roadDesignSummary.value) await loadRoadDesignData()
+          if (seq !== processLoadSeq) return
+          applyDesignOnlyRoadProcess()
+          return
+        }
+
         await loadRoadDesignData()
         if (seq !== processLoadSeq) return
       }
