@@ -604,8 +604,10 @@ function buildExtrudedPolygonGeometry(ring, origin, depth) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   const topVertexCount = indices.length * 2
   const sideVertexCount = openRing.length * 6
+  // 顶面、底面、侧壁分配独立材质组，确保侧壁颜色与顶面区分。
   geometry.addGroup(0, indices.length, 0)
-  geometry.addGroup(indices.length, indices.length + sideVertexCount, 1)
+  geometry.addGroup(indices.length, indices.length, 1)
+  geometry.addGroup(indices.length * 2, sideVertexCount, 2)
   geometry.computeVertexNormals()
   return geometry
 }
@@ -685,9 +687,13 @@ function buildPolygonGeometry(ring, origin) {
   * @param {string} label   面的类型名称，显示在第一行
   * @param {number} areaM2  面积（m²），显示在第二行
   */
- function makeAreaLabel(label, areaM2, precision = 1, scale = 1, height = null) {
-   // Canvas 分辨率（像素）。比例 4:1 → 世界单位宽:高 = 4:1
-   const W = 512, H = height != null ? 176 : 128
+ function makeAreaLabel(label, areaM2, precision = 1, scale = 1, height = null, volume = null) {
+    // 同时标注面积、体积和高度时增加画布高度，避免文字重叠。
+    const hasHeight = height != null && Number.isFinite(Number(height))
+    const hasVolume = volume != null && Number.isFinite(Number(volume))
+    const hasExtraLine = hasHeight || hasVolume
+    const W = 512
+    const H = hasHeight && hasVolume ? 220 : hasExtraLine ? 176 : 128
    const canvas = document.createElement('canvas')
    canvas.width  = W
    canvas.height = H
@@ -708,11 +714,14 @@ function buildPolygonGeometry(ring, origin) {
      ctx.fillText(text, x, y)
    }
  
-   drawText(label,                                W / 2, height != null ? 28 : 36, 28)
-   drawText(`${Number(areaM2).toFixed(precision)} m²`, W / 2, height != null ? 82 : 90, 32)
-   if (height != null && Number.isFinite(Number(height))) {
-     drawText(`高度 ${Number(height).toFixed(2)} m`, W / 2, 136, 28)
-   }
+   drawText(label, W / 2, hasExtraLine ? 26 : 36, 27)
+    drawText(`${Number(areaM2).toFixed(precision)} m²`, W / 2, hasExtraLine ? 72 : 90, 30)
+    if (hasVolume) {
+      drawText(`体积 ${Number(volume).toFixed(2)} m³`, W / 2, hasHeight ? 124 : 136, 28)
+    }
+    if (hasHeight) {
+      drawText(`高度 ${Number(height).toFixed(2)} m`, W / 2, hasVolume ? 178 : 136, 28)
+    }
  
    const texture  = new THREE.CanvasTexture(canvas)
    const material = new THREE.MeshBasicMaterial({
@@ -725,7 +734,8 @@ function buildPolygonGeometry(ring, origin) {
  
    // 世界单位（米）。宽:高 = 4:1，与 Canvas 比例一致
    // 根据你的场景尺度调整，当前适合 50~200m 俯视距离
-   const planeW = 30 * scale, planeH = (height != null ? 10.5 : 7.5) * scale
+   const planeW = 30 * scale
+    const planeH = (hasHeight && hasVolume ? 13.5 : hasExtraLine ? 10.5 : 7.5) * scale
    const geometry = new THREE.PlaneGeometry(planeW, planeH)
    const mesh     = new THREE.Mesh(geometry, material)
    mesh.frustumCulled = false
@@ -800,7 +810,11 @@ function buildPolygonGeometry(ring, origin) {
        }),
        new THREE.MeshBasicMaterial({
          ...baseMaterialOptions,
-         color: new THREE.Color(colorHex).multiplyScalar(0.55),
+         color: new THREE.Color(colorHex).multiplyScalar(0.48),
+       }),
+       new THREE.MeshBasicMaterial({
+         ...baseMaterialOptions,
+         color: new THREE.Color(colorHex).multiplyScalar(0.22),
        }),
      ]
      : new THREE.MeshBasicMaterial({
@@ -817,8 +831,10 @@ function buildPolygonGeometry(ring, origin) {
    }
    if (showAreaLabel) attachAreaLabel(
      obj, feature, ring, areaPrecision, geometryOptions.flatZ,
-     geometryOptions.labelScale ?? 1, geometryOptions.showHeightLabel,
-   )
+     geometryOptions.labelScale ?? 1,
+      geometryOptions.showHeightLabel,
+      geometryOptions.showVolumeLabel,
+    )
    return obj
  }
 
@@ -830,19 +846,25 @@ function buildPolygonGeometry(ring, origin) {
   * @param {Array} ring - 外环坐标
   * @returns {void}
   */
- function attachAreaLabel(obj, feature, ring, areaPrecision = 1, flatZ = null, labelScale = 1, showHeightLabel = false) {
+ function attachAreaLabel(
+    obj, feature, ring, areaPrecision = 1, flatZ = null,
+    labelScale = 1, showHeightLabel = false, showVolumeLabel = false,
+  ) {
    try {
      const areaM2 = feature.properties?.area != null
        ? feature.properties.area
        : computePolygonArea(ring)
      const centroid = computePolygonCentroid(ring)
     if (!ringHasZ(ring) && Number.isFinite(flatZ)) centroid.z = flatZ
+     const properties = feature.properties ?? {}
+     const volumeValue = properties.measurement ?? properties.volume ?? properties.volumeValue
      const { labelMesh, labelGeo, labelMat, labelTex } = makeAreaLabel(
-       feature.properties?.label ?? '事故油池',
+       properties.label ?? '事故油池',
        areaM2,
        areaPrecision,
        labelScale,
-       showHeightLabel ? feature.properties?.height : null,
+       showHeightLabel ? properties.height : null,
+       showVolumeLabel ? volumeValue : null,
      )
      labelMesh.position.set(centroid.x, centroid.y, centroid.z + Z_OFFSET + 0.2)
      _overlayScene.add(labelMesh)
@@ -919,7 +941,9 @@ function buildPolygonGeometry(ring, origin) {
          // 点云只用于确定统一水平面高度，不再逐顶点采样形成起伏。
          flatZ: sampleZ?.maxZ,
          labelScale: options?.labelScale ?? 1,
-         extrusionDepth: propertyDepth,
+          showHeightLabel: options?.showHeightLabel === true,
+          showVolumeLabel: options?.showVolumeLabel === true,
+          extrusionDepth: propertyDepth,
        },
        )
        if (obj) {
