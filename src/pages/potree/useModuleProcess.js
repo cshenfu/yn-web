@@ -102,9 +102,23 @@ const parseRoadDesignJson = (value, fieldName) => {
  * @returns {object} 解析后的响应副本
  */
 const normalizeRoadTypeResponse = (response) => {
-  if (!response || typeof response !== 'object') return response
-  const source = response.data
-  if (!source || typeof source !== 'object') return response
+  if (!response || typeof response !== 'object' || Array.isArray(response)) return null
+
+  // 接口可能直接返回道路设计对象，也可能由统一响应层包装为 { code, data }。
+  const hasBusinessCode = Object.prototype.hasOwnProperty.call(response, 'code')
+  if (hasBusinessCode && ![200, 1, 0].includes(Number(response.code))) {
+    console.warn('[getRoadDesignData] 接口业务状态异常', {
+      code: response.code,
+      message: response.message ?? response.msg,
+      response,
+    })
+    return null
+  }
+
+  const source = response.data && typeof response.data === 'object'
+    ? response.data
+    : (!hasBusinessCode ? response : null)
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null
 
   const normalizedData = { ...source }
   ;['constructionSequence', 'ditchDesign', 'culvertDesign'].forEach((field) => {
@@ -113,6 +127,7 @@ const normalizeRoadTypeResponse = (response) => {
     }
   })
 
+  // 统一输出为 { data: 道路设计对象 }，兼容直接返回和包装返回两种接口形态。
   return { ...response, data: normalizedData }
 }
 
@@ -429,6 +444,9 @@ export function useModuleProcess(options) {
     if (currentPageType.value !== 'road') return options
 
     const summary = roadDesignSummary.value
+    // null 表示尚未请求成功或请求失败，不能当作“当前道路没有设计数据”过滤工序。
+    if (summary == null) return options
+
     const hasRoadDesignData = (name) => {
       const config = ROAD_DESIGN_PROCESS_CONFIG.find((item) => item.name === name)
       return !!config && Number(summary?.[config.key]?.count) > 0
@@ -617,7 +635,16 @@ export function useModuleProcess(options) {
           roadSection: roadName,
         })
         const normalized = normalizeRoadTypeResponse(response)
-        const summary = await buildRoadDesignSummary(normalized?.data ?? {}, roadName)
+        if (!normalized?.data) {
+          console.warn('[getRoadDesignData] 响应结构无效，保留原始道路工序选项', {
+            projectId: route.query.projectId,
+            roadSection: roadName,
+            response,
+          })
+          return null
+        }
+
+        const summary = await buildRoadDesignSummary(normalized.data, roadName)
         const result = {
           ...normalized,
           roadDesignSummary: summary,
@@ -970,11 +997,9 @@ export function useModuleProcess(options) {
 
   const onEntityChange = async (val) => {
     selectedEntity.value = val
-    // 实体切换时立即请求并打印解析后的道路设计字段，不再依赖用户是否切换工序。
+    // applyDefaultProcessOnPathChange 会先执行 moduleSelection.preload，
+    // 在那里统一请求当前道路设计数据，避免切换道路时重复发起同一请求。
     roadDesignSummary.value = null
-    if (currentPageType.value === 'road' && val) {
-      await loadRoadDesignData()
-    }
     await applyDefaultProcessOnPathChange(moduleSelection.value, val)
   }
 
