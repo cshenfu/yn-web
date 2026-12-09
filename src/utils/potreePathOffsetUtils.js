@@ -557,6 +557,55 @@ function buildFlatPolygonGeometry(ring, origin, planeZ) {
   return geometry
 }
 
+/**
+ * 将事故油池等体积类 Polygon 按 properties.height 向下拉伸为实体。
+ * 顶面沿用接口 XYZ，底面按高度向下偏移，侧面连接上下轮廓。
+ */
+function buildExtrudedPolygonGeometry(ring, origin, depth) {
+  const ox = origin[0], oy = origin[1], oz = origin[2] ?? 0
+  const first = ring[0], last = ring[ring.length - 1]
+  const openRing = last[0] === first[0] && last[1] === first[1]
+    ? ring.slice(0, -1)
+    : ring
+  if (openRing.length < 3 || !Number.isFinite(depth) || depth <= 0) return null
+
+  const indices = earcut(openRing.flatMap((point) => [point[0] - ox, point[1] - oy]), null, 2)
+  if (!indices.length) return null
+  const positions = []
+  const pushPoint = (point, zOffset = 0) => {
+    positions.push(point[0] - ox, point[1] - oy, (point[2] ?? 0) - oz + zOffset + Z_OFFSET)
+  }
+
+  // 顶面
+  for (let i = 0; i < indices.length; i += 3) {
+    pushPoint(openRing[indices[i]])
+    pushPoint(openRing[indices[i + 1]])
+    pushPoint(openRing[indices[i + 2]])
+  }
+  // 底面，反转三角形方向
+  for (let i = 0; i < indices.length; i += 3) {
+    pushPoint(openRing[indices[i + 2]], -depth)
+    pushPoint(openRing[indices[i + 1]], -depth)
+    pushPoint(openRing[indices[i]], -depth)
+  }
+  // 侧壁
+  for (let i = 0; i < openRing.length; i++) {
+    const a = openRing[i]
+    const b = openRing[(i + 1) % openRing.length]
+    pushPoint(a)
+    pushPoint(b)
+    pushPoint(b, -depth)
+    pushPoint(a)
+    pushPoint(b, -depth)
+    pushPoint(a, -depth)
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function buildPolygonGeometry(ring, origin) {
    const ox = origin[0]
    const oy = origin[1]
@@ -721,9 +770,12 @@ function buildPolygonGeometry(ring, origin) {
    if (!ring?.length) return null
    const origin = ring[0]
    const hasZ = ringHasZ(ring)
-   const geometry = geometryOptions.flatZ != null && !hasZ
-     ? buildFlatPolygonGeometry(ring, origin, geometryOptions.flatZ)
-     : buildPolygonGeometry(ring, origin)
+   const extrusionDepth = Number(geometryOptions.extrusionDepth)
+   const geometry = Number.isFinite(extrusionDepth) && extrusionDepth > 0
+     ? buildExtrudedPolygonGeometry(ring, origin, extrusionDepth)
+     : geometryOptions.flatZ != null && !hasZ
+       ? buildFlatPolygonGeometry(ring, origin, geometryOptions.flatZ)
+       : buildPolygonGeometry(ring, origin)
    if (!geometry) return null
    const material = new THREE.MeshBasicMaterial({
      color: new THREE.Color(colorHex),
@@ -833,11 +885,15 @@ function buildPolygonGeometry(ring, origin) {
      const colorHex = feature.properties?.color ?? style.color
      const opacity = feature.properties?.opacity ?? style.opacity
      for (const polyRings of polygons) {
+       const propertyDepth = options?.extrudeByProperty
+         ? Number(feature.properties?.[options.extrudeDepthProperty ?? 'height'])
+         : Number.NaN
        const obj = addOverlayPolygon(
          polyRings[0], feature, colorHex, opacity, showAreaLabel, areaPrecision, {
          // 点云只用于确定统一水平面高度，不再逐顶点采样形成起伏。
          flatZ: sampleZ?.maxZ,
          labelScale: options?.labelScale ?? 1,
+         extrusionDepth: propertyDepth,
        },
        )
        if (obj) {
