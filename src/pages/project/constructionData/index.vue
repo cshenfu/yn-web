@@ -350,11 +350,12 @@ const parseProcessName = (text = '') => {
 
 /**
  * 判断状态名称是否为完工（不含未完工、部分完工）。
+ * 文件名第 16 位为 5 时接口返回“道路完工”，与工序完工一样需要路面三件套。
  *
  * @param {string} [statusName=''] - 接口返回的状态名称
- * @returns {boolean} 完工时为 true
+ * @returns {boolean} 完工或道路完工时为 true
  */
-const isFinishedStatus = (statusName = '') => statusName === '完工'
+const isFinishedStatus = (statusName = '') => statusName === '完工' || statusName === '道路完工'
 
 /**
  * 判断进度道路是否需要额外上传 _路面.dxf。
