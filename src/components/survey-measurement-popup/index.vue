@@ -476,6 +476,9 @@ const summaryModel = computed(() => {
   if (props.indicator === 'building_area') {
     return buildAreaSummary(props.stats, props.sampleName)
   }
+  if (props.indicator === 'oil_pool_volume') {
+    return buildOilPoolVolumeSummary(props.stats, props.sampleName)
+  }
   return null
 })
 
@@ -890,6 +893,42 @@ function buildAreaSummary(stats, sampleName) {
       {
         label: '偏差',
         scan: formatWithUnit(stats?.deviationValue, devUnit),
+        merged: true,
+        tone: passed ? undefined : 'fail',
+      },
+      {
+        label: '校验结果',
+        scan: stats?.surveypointStatus ?? '-',
+        merged: true,
+        tone: passed ? 'pass' : 'fail',
+      },
+    ]),
+  }
+}
+
+/**
+ * 组装事故油池体积固定指标卡。
+ *
+ * @param {object|null} stats - 体积对比指标
+ * @param {string} sampleName - 当前实体名称
+ * @returns {object} 指标卡模型
+ */
+function buildOilPoolVolumeSummary(stats, sampleName) {
+  const unit = stats?.unit ?? 'm³'
+  const passed = isStatusPass(stats)
+  return {
+    title: '事故油池体积',
+    sample: sampleName || '事故油池',
+    failed: !passed,
+    rows: filterQualificationRows([
+      {
+        label: '实测体积',
+        scan: formatWithUnit(stats?.measurement, unit),
+        design: formatWithUnit(stats?.designValue, unit),
+      },
+      {
+        label: '偏差',
+        scan: formatWithUnit(stats?.deviationValue, unit),
         merged: true,
         tone: passed ? undefined : 'fail',
       },
