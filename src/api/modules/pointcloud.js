@@ -5,8 +5,12 @@ export async function getMockData(projectId) {
 }
 
 
-export async function getRoadData(data) {
-    return await publicService.post(`/admin-api/det/show/road/getRoadShowDataByProjectId`,data);
+export async function getRoadData(data, config) {
+    return await publicService.post(
+        `/admin-api/det/show/road/getRoadShowDataByProjectId`,
+        data,
+        config,
+    );
 }
 
 export async function getDeviceData(data) {
@@ -83,12 +87,13 @@ export async function getConstructionData(projectId) {
  * @param {{projectId: number|string, roadSection: string}} params
  * @returns {Promise<object>} 道路设计数据响应
  */
-export async function getRoadDesignData(params) {
+export async function getRoadDesignData(params, config) {
   return await publicService.get(
     '/admin-api/det/design-road/getRoadDesignData',
     {
       projectId: params.projectId,
       roadSection: params.roadSection,
     },
+    config,
   )
 }
