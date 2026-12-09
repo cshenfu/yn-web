@@ -275,9 +275,11 @@ function resolveGeometryType(code, geomType, coordinates) {
 function normalizeEnclosureLineCoordinates(coordinates) {
   let ring = coordinates
   // Polygon: [ring][point][xyz]；MultiPolygon: [polygon][ring][point][xyz]
+  // 一直下钻到“点数组”这一层：此时 ring[0] 应为 [x, y, z]，
+  // 而不是另一层 ring / polygon。兼容 Polygon 与 MultiPolygon。
   while (
     Array.isArray(ring?.[0]) &&
-    !(Array.isArray(ring[0][0]) && typeof ring[0][0][0] === 'number')
+    !ring[0].every((value) => typeof value === 'number')
   ) {
     ring = ring[0]
   }
