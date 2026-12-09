@@ -18,10 +18,11 @@ const GEOM_TYPE_MAP = {
   path_offset: 'Polygon',
   wall_overlay: 'Polygon',
   building_area: 'Polygon',
+  oil_pool_volume: 'Polygon',
   platform_area: 'Polygon',
 }
 
-const POLYGON_CODES = new Set(['path_offset', 'wall_overlay', 'building_area', 'platform_area'])
+const POLYGON_CODES = new Set(['path_offset', 'wall_overlay', 'building_area', 'oil_pool_volume', 'platform_area'])
 
 export const WALL_LAYER_INDICATORS = new Set([
   'wall_length',
@@ -40,6 +41,7 @@ export const INDICATOR_CODE_TO_OPTION = {
   struct_dim: { label: '基坑尺寸', value: 'dimension' },
   rebar: { label: '钢筋质量', value: 'rebar' },
   building_area: { label: '建筑面积', value: 'building_area' },
+  oil_pool_volume: { label: '事故油池体积', value: 'oil_pool_volume' },
   retaining_wall: { label: '挡墙', value: 'retaining_wall' },
   wall_length: { label: '长度', value: 'wall_length' },
   enclosure_length: { label: '围墙长度', value: 'enclosure_length' },
