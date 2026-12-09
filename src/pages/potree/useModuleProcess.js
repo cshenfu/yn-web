@@ -60,6 +60,21 @@ const EARTHWORK_RENDER_CODES = new Set(['earthwork_volume', 'struct_dim'])
  * 升压站建筑物名称 → 后端 buildCode。
  * 编码格式为大写 S + 两位数字，例如危废间对应 S05。
  */
+// 升压站站内道路复用道路工程的完整工序枚举，编码直接对应道路接口 processCode。
+const SUBSTATION_ROAD_PROCESS_OPTIONS = [
+  { label: '原始地貌', value: 0 },
+  { label: '土石方', value: 1 },
+  { label: '垫层', value: 2 },
+  { label: '基层', value: 3 },
+  { label: '钢筋', value: 4 },
+  { label: '面层', value: 5 },
+  { label: '换填', value: 6 },
+  { label: '挡墙', value: 7 },
+  { label: '边沟', value: 8 },
+  { label: '涵洞', value: 9 },
+  { label: '路面恢复', value: 10 },
+]
+
 const SUBSTATION_BUILD_CODE_MAP = {
   '整站场地平整': 'S01',
   '综合楼': 'S02',
@@ -437,8 +452,15 @@ export function useModuleProcess(options) {
     return matched?.roadProcessCode ?? null
   }
 
+  const isBoosterStationRoad = computed(() =>
+    currentPageType.value === 'booster' && selectedEntity.value === '站内道路',
+  )
+
   const processOptions = computed(() => {
     if (!selectedEntity.value) return []
+
+    // 升压站站内道路固定展示道路工程的全部 11 道工序，不依赖任务列表或设计数据。
+    if (isBoosterStationRoad.value) return SUBSTATION_ROAD_PROCESS_OPTIONS
 
     const options = buildTaskProcessOptions(
       existTaskData.value,
@@ -687,7 +709,7 @@ export function useModuleProcess(options) {
     return request
   }
 
-  const fetchRoadProcessData = (processCode) => {
+  const fetchRoadProcessData = (processCode, overrides = {}) => {
     const { roadType, roadSectionName } = getRoadRequestParams()
     return api.getRoadData({
       projectId: route.query.projectId,
@@ -695,6 +717,7 @@ export function useModuleProcess(options) {
       roadSectionName,
       processCode,
       previousProcessFlag: true,
+      ...overrides,
     })
   }
 
@@ -749,6 +772,14 @@ export function useModuleProcess(options) {
    * @returns {Promise<object>} 接口响应
    */
   const fetchBoosterProcessData = (processCode) => {
+    // 站内道路按道路工程接口请求，路段编号固定为 S07，其余参数保持一致。
+    if (isBoosterStationRoad.value) {
+      return fetchRoadProcessData(processCode, {
+        roadType: null,
+        roadSectionName: 'S07',
+      })
+    }
+
     const rawProjectId = route.query.projectId
     const projectId = Number(rawProjectId)
     const rawCode = Number(processCode)
