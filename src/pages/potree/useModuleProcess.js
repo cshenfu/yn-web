@@ -523,13 +523,16 @@ export function useModuleProcess(options) {
   const indicatorOptions = computed(() => {
     let options = buildIndicatorOptions(currentGroupedData.value)
 
-    // 挡墙工序本身已包含挡墙成果；若接口还重复返回挡墙叠图指标，
-    // 只隐藏这个重复的下拉选项，不影响挡墙设计数据及其他指标。
-    const hasRetainingWallAndOverlay =
+    // 道路挡墙工序（processCode=7）已经包含挡墙成果；
+    // 后端可能只返回 wall_overlay，不一定返回 retaining_wall，
+    // 因此按当前工序编码/名称判断，存在 wall_overlay 就隐藏重复选项。
+    const isRoadRetainingWallProcess =
       currentPageType.value === 'road'
-      && !!currentGroupedData.value?.retaining_wall
-      && !!currentGroupedData.value?.wall_overlay
-    if (hasRetainingWallAndOverlay) {
+      && (
+        String(selectedProcess.value) === '7'
+        || getSelectOptionLabel(processOptions, selectedProcess.value).includes('挡墙')
+      )
+    if (isRoadRetainingWallProcess && currentGroupedData.value?.wall_overlay) {
       options = options.filter((option) => option.value !== 'wall_overlay')
     }
 
