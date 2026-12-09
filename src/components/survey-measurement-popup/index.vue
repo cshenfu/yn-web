@@ -154,7 +154,7 @@
       class="smp__table-wrap"
       :class="{ 'smp__table-wrap--scroll': summaryModel.scroll }"
     >
-      <table class="smp__table">
+      <table class="smp__table" :class="{ 'smp__table--platform-area': indicator === 'platform_area' }">
         <thead>
           <tr>
             <th class="smp__th">采样</th>
@@ -1044,6 +1044,14 @@ function summaryDesignClass(row) {
   border-collapse: collapse;
   border-style: hidden;
   table-layout: fixed;
+}
+.smp__table--platform-area .smp__th:nth-child(1) { width: 22%; }
+.smp__table--platform-area .smp__th:nth-child(2) { width: 30%; }
+.smp__table--platform-area .smp__th:nth-child(3),
+.smp__table--platform-area .smp__th:nth-child(4) { width: 24%; }
+.smp__table--platform-area .smp__td--label {
+  white-space: normal;
+  word-break: break-all;
 }
 .smp__th {
   width: 25%;
