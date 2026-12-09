@@ -6,6 +6,7 @@ import { computed, nextTick, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as api from '@/api/modules/pointcloud'
 import * as projectApi from '@/api/modules/project'
+import * as XLSX from 'xlsx'
 import {
   applyDefaultPathProcess,
   applyDefaultProcessOnPathChange,
@@ -90,43 +91,172 @@ const SUBSTATION_BUILD_CODE_MAP = {
  * @param {object} response - getByRoadTypeId 接口响应
  * @returns {object} JSON 字段已解析的响应副本
  */
+const parseRoadDesignJson = (value, fieldName) => {
+  if (value && typeof value === 'object') return value
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    return JSON.parse(value)
+  } catch (error) {
+    console.warn(`[getRoadDesignData] ${fieldName} JSON 解析失败`, error)
+    return null
+  }
+}
+
+/**
+ * 将道路设计接口中以 JSON 字符串返回的字段解析为对象 / 数组。
+ *
+ * @param {object} response - getRoadDesignData 接口响应
+ * @returns {object} 解析后的响应副本
+ */
 const normalizeRoadTypeResponse = (response) => {
   if (!response || typeof response !== 'object') return response
-
   const source = response.data
   if (!source || typeof source !== 'object') return response
 
-  const jsonFields = [
-    'verticalElevationByName',
-    'constructionSequence',
-    'earthworkVolumeByName',
-  ]
   const normalizedData = { ...source }
-
-  jsonFields.forEach((field) => {
-    const value = normalizedData[field]
-    if (typeof value !== 'string') return
-    try {
-      normalizedData[field] = JSON.parse(value)
-    } catch (error) {
-      console.warn(`[getByRoadTypeId] ${field} 不是有效 JSON 字符串，保留原始值`, error)
+  ;['constructionSequence', 'ditchDesign', 'culvertDesign'].forEach((field) => {
+    if (typeof normalizedData[field] === 'string') {
+      normalizedData[field] = parseRoadDesignJson(normalizedData[field], field)
     }
   })
 
-  const normalized = {
-    ...response,
-    data: normalizedData,
+  return { ...response, data: normalizedData }
+}
+
+const ROAD_DESIGN_PROCESS_CONFIG = [
+  { name: '挡墙', key: 'retainingWall' },
+  { name: '边沟', key: 'ditch' },
+  { name: '涵洞', key: 'culvert' },
+]
+
+const EMPTY_ROAD_DESIGN_TOTAL = () => ({
+  count: 0,
+  length: 0,
+  height: 0,
+  engineeringQuantity: 0,
+})
+
+const normalizeRoadNo = (value) => String(value ?? '').trim().toUpperCase()
+
+/** 空值按 0 计算，兼容数字字符串。 */
+const roadDesignNumber = (value) => {
+  if (value == null || value === '') return 0
+  const number = Number(value)
+  return Number.isFinite(number) ? number : 0
+}
+
+/**
+ * 对当前道路匹配到的设计记录求长度、高度、工程量合计。
+ *
+ * @param {Array<object>} rows - 当前道路记录
+ * @param {(row: object) => *} getHeight - 高度字段读取器
+ * @param {(row: object) => *} getQuantity - 工程量字段读取器
+ * @returns {object} 统计结果
+ */
+const sumRoadDesignRows = (rows, getHeight, getQuantity) => ({
+  count: rows.length,
+  length: rows.reduce((total, row) => total + roadDesignNumber(row?.length), 0),
+  height: rows.reduce((total, row) => total + roadDesignNumber(getHeight(row)), 0),
+  engineeringQuantity: rows.reduce(
+    (total, row) => total + roadDesignNumber(getQuantity(row)),
+    0,
+  ),
+})
+
+/**
+ * 解析挡墙 Excel 第二个工作表，并按道路编号汇总。
+ * 列顺序依据《挡墙设计数据录入模板.xlsx》道路挡墙工程量工作表：
+ * A 道路编号、E 长度、F（离地）防护高度、G 材料工程量。
+ *
+ * @param {string} filePath - retaining_wall_file_path
+ * @param {string} roadName - 当前道路编号
+ * @returns {Promise<object>} 当前道路挡墙统计
+ */
+const fetchRetainingWallSummary = async (filePath, roadName) => {
+  if (typeof filePath !== 'string' || !filePath.trim()) return EMPTY_ROAD_DESIGN_TOTAL()
+
+  const response = await fetch(filePath)
+  if (!response.ok) throw new Error(`挡墙文件下载失败：HTTP ${response.status}`)
+
+  const workbook = XLSX.read(await response.arrayBuffer(), { type: 'array' })
+  const sheetName = workbook.SheetNames.find((name) => name === '道路挡墙工程量')
+    || workbook.SheetNames[1]
+  const worksheet = sheetName ? workbook.Sheets[sheetName] : null
+  if (!worksheet) return EMPTY_ROAD_DESIGN_TOTAL()
+
+  const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' })
+  const targetRoadNo = normalizeRoadNo(roadName)
+  const matchedRows = rows.slice(1).filter((row) =>
+    normalizeRoadNo(row?.[0]) === targetRoadNo,
+  )
+
+  return {
+    count: matchedRows.length,
+    length: matchedRows.reduce((total, row) => total + roadDesignNumber(row?.[4]), 0),
+    height: matchedRows.reduce((total, row) => total + roadDesignNumber(row?.[5]), 0),
+    engineeringQuantity: matchedRows.reduce(
+      (total, row) => total + roadDesignNumber(row?.[6]),
+      0,
+    ),
+  }
+}
+
+/**
+ * 汇总边沟、涵洞 JSON 数据和挡墙 Excel 数据，只保留当前道路的记录。
+ *
+ * @param {object} designData - getRoadDesignData.data
+ * @param {string} roadName - 当前道路编号
+ * @returns {Promise<object>} 三类工序的设计统计
+ */
+const buildRoadDesignSummary = async (designData, roadName) => {
+  const targetRoadNo = normalizeRoadNo(roadName)
+  const ditchTypes = designData?.ditchDesign?.ditchTypeList
+  const ditchRows = (Array.isArray(ditchTypes) ? ditchTypes : []).flatMap((type) =>
+    (Array.isArray(type?.ditchList) ? type.ditchList : [])
+      .filter((item) => normalizeRoadNo(item?.roadNo) === targetRoadNo)
+      .map((item) => ({
+        ...item,
+        _designHeight: item?.height ?? item?.designHeight ?? type?.designHeight,
+        _designQuantity: item?.materialQuantity
+          ?? item?.engineeringQuantity
+          ?? item?.volume
+          ?? item?.quantity
+          ?? item?.totalVolume,
+      })),
+  )
+
+  const culvertList = designData?.culvertDesign?.culvertList
+  const culvertRows = (Array.isArray(culvertList) ? culvertList : [])
+    .filter((item) => normalizeRoadNo(item?.roadNo) === targetRoadNo)
+
+  let retainingWall = EMPTY_ROAD_DESIGN_TOTAL()
+  try {
+    retainingWall = await fetchRetainingWallSummary(
+      designData?.retaining_wall_file_path,
+      roadName,
+    )
+  } catch (error) {
+    // 挡墙文件解析失败不影响边沟、涵洞数据；挡墙无有效统计时不插入工序。
+    console.warn('[getRoadDesignData] 挡墙文件解析失败：', roadName, error)
   }
 
-  // 分字段打印解析结果，避免只看到折叠的整个响应对象时不容易确认解析是否生效。
-  console.groupCollapsed('[getByRoadTypeId] 道路设计字段解析结果')
-  console.log('verticalElevationByName：', normalizedData.verticalElevationByName)
-  console.log('constructionSequence：', normalizedData.constructionSequence)
-  console.log('earthworkVolumeByName：', normalizedData.earthworkVolumeByName)
-  console.log('完整解析结果：', normalized)
-  console.groupEnd()
-
-  return normalized
+  return {
+    retainingWall,
+    ditch: sumRoadDesignRows(
+      ditchRows,
+      (row) => row?._designHeight,
+      (row) => row?._designQuantity,
+    ),
+    culvert: sumRoadDesignRows(
+      culvertRows,
+      (row) => row?.height ?? row?.designHeight ?? row?.diameter,
+      (row) => row?.materialQuantity
+        ?? row?.engineeringQuantity
+        ?? row?.volume
+        ?? row?.quantity
+        ?? row?.totalVolume,
+    ),
+  }
 }
 
 const isEarthworkMultiGroup = (list) =>
@@ -202,9 +332,10 @@ export function useModuleProcess(options) {
   const splitCompareActive = ref(false)
 
   let roadData = {}
-  // 道路设计详情及新接口响应缓存：仅用于本阶段查看接口数据，不参与工序选项改动。
-  let roadDesignDetail = null
+  // 当前道路设计数据缓存及对应统计；工序是否补充由当前道路的实际设计记录决定。
   const roadTypeResponseCache = new Map()
+  const roadTypeRequestCache = new Map()
+  const roadDesignSummary = ref(null)
   let moduleEnterSeq = 0
   let processLoadSeq = 0
 
@@ -258,8 +389,7 @@ export function useModuleProcess(options) {
     return options.filter((item) => !hiddenList.includes(item.value))
   })
 
-  // 道路工程需要始终提供的三类附加工序。已有项保留原值，缺失项再补充。
-  const REQUIRED_ROAD_PROCESSES = ['挡墙', '边沟', '涵洞']
+  // 道路工序编码枚举；挡墙 / 边沟 / 涵洞仅在当前道路存在对应设计数据时显示。
   const roadProcessCodeMap = ref({})
 
   const findRoadProcessCode = (processName) => {
@@ -299,15 +429,27 @@ export function useModuleProcess(options) {
     )
     if (currentPageType.value !== 'road') return options
 
-    const labels = new Set(options.map((item) => String(item.label ?? '').trim()))
+    const summary = roadDesignSummary.value
+    const hasRoadDesignData = (name) => {
+      const config = ROAD_DESIGN_PROCESS_CONFIG.find((item) => item.name === name)
+      return !!config && Number(summary?.[config.key]?.count) > 0
+    }
+
+    // 即使施工任务列表里有该工序，只要当前道路没有对应设计记录，也不显示。
+    const filteredOptions = options.filter((option) => {
+      const name = String(option?.label ?? '').trim()
+      return !ROAD_DESIGN_PROCESS_CONFIG.some((item) => item.name === name)
+        || hasRoadDesignData(name)
+    })
+    const labels = new Set(filteredOptions.map((item) => String(item.label ?? '').trim()))
     const additions = []
 
-    REQUIRED_ROAD_PROCESSES.forEach((name) => {
-      if (labels.has(name)) return
+    ROAD_DESIGN_PROCESS_CONFIG.forEach(({ name }) => {
+      if (!hasRoadDesignData(name) || labels.has(name)) return
 
       const code = findRoadProcessCode(name)
       if (code == null || code === '') {
-        console.warn(`[道路工序补充] 未能获取“${name}”的工序编码，暂不添加`, {
+        console.warn(`[道路工序补充] 当前道路存在“${name}”设计数据，但未能获取工序编码`, {
           roadName: selectedEntity.value,
           roadProcessCodeMap: roadProcessCodeMap.value,
         })
@@ -318,7 +460,7 @@ export function useModuleProcess(options) {
       labels.add(name)
     })
 
-    return [...options, ...additions]
+    return [...filteredOptions, ...additions]
   })
 
   /**
@@ -449,67 +591,66 @@ export function useModuleProcess(options) {
   }
 
   /**
-   * 根据当前道路名称，从项目道路类型数据中找到对应 ID，并请求新接口。
-   * 本阶段只将字符串 JSON 字段解析后输出到控制台，不改变现有工序下拉框和点云数据流程。
+   * 根据当前道路编号请求新道路设计接口，解析三类附加工序的设计数据。
    *
    * @returns {Promise<object|null>} 解析后的道路设计数据
    */
-  const loadRoadTypeDebugData = async () => {
+  const loadRoadDesignData = async () => {
     const roadName = String(selectedEntity.value ?? '').trim()
-    if (currentPageType.value !== 'road' || !roadName) return null
+    if (currentPageType.value !== 'road' || !roadName) {
+      roadDesignSummary.value = null
+      return null
+    }
 
     const cached = roadTypeResponseCache.get(roadName)
     if (cached) {
-      console.log('[getByRoadTypeId] 命中缓存，已解析的道路设计数据：', cached)
+      roadDesignSummary.value = cached.roadDesignSummary
       return cached
     }
 
-    const roadTypes = Array.isArray(roadDesignDetail?.roadTypes)
-      ? roadDesignDetail.roadTypes
-      : []
-    if (!roadTypes.length) {
-      console.warn('[getByRoadTypeId] 项目道路类型数据为空，无法确定 roadTypeId', {
-        roadName,
-        roadDesignDetail,
-      })
-      return null
-    }
+    const pending = roadTypeRequestCache.get(roadName)
+    if (pending) return pending
 
-    const isReconstructionRoad = roadName.toUpperCase().startsWith('G')
-    const expectedDesc = isReconstructionRoad ? '改扩建道路' : '新建场内道路'
-    const matchedRoadType = roadTypes.find((item) =>
-      String(item?.roadTypeDesc ?? '').includes(expectedDesc),
-    ) || roadTypes.find((item) =>
-      Number(item?.roadType) === (isReconstructionRoad ? 3 : 1),
-    )
+    const request = (async () => {
+      try {
+        const response = await api.getRoadDesignData({
+          projectId: route.query.projectId,
+          roadSection: roadName,
+        })
+        const normalized = normalizeRoadTypeResponse(response)
+        const summary = await buildRoadDesignSummary(normalized?.data ?? {}, roadName)
+        const result = {
+          ...normalized,
+          roadDesignSummary: summary,
+        }
+        roadTypeResponseCache.set(roadName, result)
+        if (String(selectedEntity.value ?? '').trim() === roadName) {
+          roadDesignSummary.value = summary
+        }
+        console.groupCollapsed('[getRoadDesignData] 当前道路设计数据统计')
+        console.log('道路编号：', roadName)
+        console.log('挡墙：', summary.retainingWall)
+        console.log('边沟：', summary.ditch)
+        console.log('涵洞：', summary.culvert)
+        console.groupEnd()
+        return result
+      } catch (error) {
+        console.error('[getRoadDesignData] 请求道路设计数据失败：', {
+          projectId: route.query.projectId,
+          roadSection: roadName,
+          error,
+        })
+        if (String(selectedEntity.value ?? '').trim() === roadName) {
+          roadDesignSummary.value = null
+        }
+        return null
+      } finally {
+        roadTypeRequestCache.delete(roadName)
+      }
+    })()
 
-    if (matchedRoadType?.id == null) {
-      console.warn('[getByRoadTypeId] 未找到当前道路对应的 roadTypeId', {
-        roadName,
-        expectedDesc,
-        roadTypes,
-      })
-      return null
-    }
-
-    try {
-      const response = await api.getRoadTypeData({
-        roadName,
-        roadTypeId: matchedRoadType.id,
-      })
-      const normalized = normalizeRoadTypeResponse(response)
-      roadTypeResponseCache.set(roadName, normalized)
-      console.log('[getByRoadTypeId] JSON 化后的道路设计数据：', normalized)
-      return normalized
-    } catch (error) {
-      // 新接口当前仅用于数据结构检查，失败时不能阻断原有道路工序数据加载。
-      console.error('[getByRoadTypeId] 请求道路设计数据失败：', {
-        roadName,
-        roadTypeId: matchedRoadType.id,
-        error,
-      })
-      return null
-    }
+    roadTypeRequestCache.set(roadName, request)
+    return request
   }
 
   const fetchRoadProcessData = (processCode) => {
@@ -603,6 +744,8 @@ export function useModuleProcess(options) {
   const applyParsedProcessData = (grouped, potreeUrl) => {
     currentGroupedData.value = grouped
     roadData = buildRoadData(grouped)
+    // 将当前道路三类附加工序的完整设计统计挂在道路数据上，长度 / 高度 / 工程量均保留。
+    roadData.designSummary = roadDesignSummary.value
     foundationData.value = buildFoundationData(grouped)
 
     const files = grouped?.potree?.output_files
@@ -744,7 +887,7 @@ export function useModuleProcess(options) {
     resetCloudIfEntityChanged(entityKey)
     try {
       if (currentPageType.value === 'road') {
-        await loadRoadTypeDebugData()
+        await loadRoadDesignData()
         if (seq !== processLoadSeq) return
       }
       await loadProcessData(seq, processCode)
@@ -780,6 +923,9 @@ export function useModuleProcess(options) {
     processOptions,
     indicatorOptions,
     applyProcess: applyModuleProcess,
+    preload: async () => {
+      if (currentPageType.value === 'road') await loadRoadDesignData()
+    },
     applyIndicator: layersApi.applyIndicatorLayers,
     resetCamera,
     onClearPath,
@@ -788,8 +934,9 @@ export function useModuleProcess(options) {
   const onEntityChange = async (val) => {
     selectedEntity.value = val
     // 实体切换时立即请求并打印解析后的道路设计字段，不再依赖用户是否切换工序。
+    roadDesignSummary.value = null
     if (currentPageType.value === 'road' && val) {
-      await loadRoadTypeDebugData()
+      await loadRoadDesignData()
     }
     await applyDefaultProcessOnPathChange(moduleSelection.value, val)
   }
@@ -832,8 +979,7 @@ export function useModuleProcess(options) {
   const loadModuleMeta = async () => {
     await loadExistTaskData()
     if (currentPageType.value === 'road') {
-      // 读取道路工序枚举，确保挡墙 / 边沟 / 涵洞即使不在当前道路任务列表中，
-      // 也能取得合法的 process code 并补充到工序下拉框。
+      // 读取道路工序枚举，作为存在对应设计数据时补充工序的编码来源。
       try {
         const enumResponse = await projectApi.queryProcessCodeByDesignType(1)
         const raw = typeof enumResponse?.data === 'string'
@@ -850,18 +996,13 @@ export function useModuleProcess(options) {
         roadProcessCodeMap.value = {}
         console.warn('[道路工序补充] 获取道路工序编码失败，将尝试从现有道路任务中匹配', error)
       }
-
-      try {
-        const response = await projectApi.getRoadDetail(route.query.projectId)
-        roadDesignDetail = response?.data ?? null
-        roadTypeResponseCache.clear()
-      } catch (error) {
-        roadDesignDetail = null
-        console.warn('[getByRoadTypeId] 获取项目道路类型数据失败', error)
-      }
-    } else {
-      roadDesignDetail = null
       roadTypeResponseCache.clear()
+      roadTypeRequestCache.clear()
+      roadDesignSummary.value = null
+    } else {
+      roadTypeResponseCache.clear()
+      roadTypeRequestCache.clear()
+      roadDesignSummary.value = null
       roadProcessCodeMap.value = {}
     }
   }
@@ -927,6 +1068,7 @@ export function useModuleProcess(options) {
     selectedIndicator.value = null
     foundationData.value = null
     currentGroupedData.value = null
+    roadDesignSummary.value = null
     roadData = {}
     clearCloudOverlaySelection()
     viewerApi.cloudLoading.value = false
