@@ -922,6 +922,16 @@ function buildOilPoolVolumeSummary(stats, sampleName) {
     failed: !passed,
     rows: filterQualificationRows([
       {
+        label: '面积',
+        scan: formatWithUnit(stats?.area, stats?.areaUnit ?? 'm²'),
+        merged: true,
+      },
+      {
+        label: '高度',
+        scan: formatWithUnit(stats?.height, 'm'),
+        merged: true,
+      },
+      {
         label: '实测体积',
         scan: formatWithUnit(stats?.measurement, unit),
         design: formatWithUnit(stats?.designValue, unit),
