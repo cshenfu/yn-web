@@ -181,6 +181,7 @@ export async function applyDefaultPathProcess(ctx) {
   }
 
   ctx.pathRef.value = initialPath.value
+  await ctx.preload?.()
   const defaultProcess = getDefaultProcessOption(ctx.processOptions)
   if (!defaultProcess) {
     ctx.processRef.value = null
@@ -212,6 +213,7 @@ export async function applyDefaultProcessOnPathChange(ctx, pathValue) {
     return false
   }
 
+  await ctx.preload?.()
   const defaultProcess = getDefaultProcessOption(ctx.processOptions)
   if (!defaultProcess) {
     ctx.processRef.value = null
