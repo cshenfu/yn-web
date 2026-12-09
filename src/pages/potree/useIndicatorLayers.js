@@ -1138,8 +1138,25 @@ export function useIndicatorLayers(options) {
       loadBuildingAreaMeshes()
       showSummaryCard(val)
     } else if (val === 'oil_pool_volume') {
-      if (road.oil_pool_volume?.geojson) {
-        loadPathOffsetMeshes(road.oil_pool_volume.geojson)
+      const geojson = road.oil_pool_volume?.geojson
+      const viewer = getViewer()
+      if (viewer && geojson?.features?.length) {
+        pathOffsetMeshes = buildPathOffsetMeshes(geojson, viewer, {
+          allowedLabels: null,
+          showAreaLabel: false,
+          extrudeByProperty: true,
+          extrudeDepthProperty: 'height',
+          onFeatureClick: (feature, screenX, screenY) => {
+            popupApi.measurePopup.value = {
+              visible: true,
+              x: screenX,
+              y: screenY,
+              indicator: 'oil_pool_volume',
+              stats: road.oil_pool_volume?.comparisonIndicators?.[0] ?? null,
+              feature,
+            }
+          },
+        })
       }
       showSummaryCard(val)
     }
