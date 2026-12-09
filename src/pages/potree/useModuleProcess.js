@@ -79,17 +79,10 @@ const SUBSTATION_BUILD_CODE_MAP = {
 }
 
 /**
- * 判断 callBackDTOList 是否为"多组"结构（风机基础土石方工序）。
+ * 将道路设计接口中以 JSON 字符串返回的字段解析为对象 / 数组。
  *
- * @param {*} list - callBackDTOList
- * @returns {boolean} 二维数组且至少有一组含 earthwork_volume
- */
-/**
- * 将道路设计接口中以 JSON 字符串返回的字段解析为真正的数组 / 对象。
- * 解析失败时保留原值，便于在控制台查看后端原始数据。
- *
- * @param {object} response - getByRoadTypeId 接口响应
- * @returns {object} JSON 字段已解析的响应副本
+ * @param {object} response - getRoadDesignData 接口响应
+ * @returns {object} 解析后的响应副本
  */
 const parseRoadDesignJson = (value, fieldName) => {
   if (value && typeof value === 'object') return value
@@ -259,6 +252,12 @@ const buildRoadDesignSummary = async (designData, roadName) => {
   }
 }
 
+/**
+ * 判断 callBackDTOList 是否为"多组"结构（风机基础土石方工序）。
+ *
+ * @param {*} list - callBackDTOList
+ * @returns {boolean} 二维数组且至少有一组含 earthwork_volume
+ */
 const isEarthworkMultiGroup = (list) =>
   Array.isArray(list)
   && list.length > 0
@@ -741,7 +740,45 @@ export function useModuleProcess(options) {
     return null
   }
 
+  /**
+   * 将当前道路对应附加工序的设计长度写入长度类指标，供白色指标面板展示。
+   * 其余高度、工程量统计仍完整保留在 roadData.designSummary 中。
+   *
+   * @param {object} grouped - 当前工序成果分组
+   * @returns {void}
+   */
+  const applyRoadDesignLengthToGrouped = (grouped) => {
+    if (currentPageType.value !== 'road') return
+
+    const processName = getSelectOptionLabel(processOptions, selectedProcess.value)
+    const config = ROAD_DESIGN_PROCESS_CONFIG.find((item) => item.name === processName)
+    const summary = config ? roadDesignSummary.value?.[config.key] : null
+    if (!summary || Number(summary.count) <= 0) return
+
+    ;['retaining_wall', 'wall_length'].forEach((code) => {
+      const entry = grouped?.[code]
+      const stats = entry?.comparisonIndicators ?? entry?.comparisonIndicator
+      if (!stats || typeof stats !== 'object') return
+
+      if (Array.isArray(stats)) {
+        entry.comparisonIndicators = stats.map((item) => ({
+          ...item,
+          designValue: summary.length,
+          lengthUnit: item?.lengthUnit ?? item?.unit ?? 'm',
+        }))
+        return
+      }
+
+      entry.comparisonIndicators = {
+        ...stats,
+        designValue: summary.length,
+        lengthUnit: stats.lengthUnit ?? stats.unit ?? 'm',
+      }
+    })
+  }
+
   const applyParsedProcessData = (grouped, potreeUrl) => {
+    applyRoadDesignLengthToGrouped(grouped)
     currentGroupedData.value = grouped
     roadData = buildRoadData(grouped)
     // 将当前道路三类附加工序的完整设计统计挂在道路数据上，长度 / 高度 / 工程量均保留。
