@@ -454,7 +454,7 @@ const summaryModel = computed(() => {
     return buildEarthworkSummary(props.stats, props.sampleName, props.processCode)
   }
   if (props.indicator === 'platform_area') {
-    return buildPlatformAreaSummary(props.stats, props.sampleName)
+    return buildPlatformAreaSummary(props.stats, props.sampleName, props.pageType)
   }
   if (props.indicator === 'dimension' || props.indicator === 'foundation_dimension') {
     return buildDimensionSummary(props.stats, props.sampleName)
@@ -711,7 +711,7 @@ function buildEarthworkSummary(stats, sampleName, processCode) {
  * @param {string} sampleName - 采样列文案
  * @returns {object} 白卡模型
  */
-function buildPlatformAreaSummary(stats, sampleName) {
+function buildPlatformAreaSummary(stats, sampleName, pageType) {
   const area = resolvePlatformAreaComparison(stats)
   const failed = stats?.surveypointStatus === '不合格'
     || stats?.surveypointStatus === '不通过'
@@ -719,23 +719,41 @@ function buildPlatformAreaSummary(stats, sampleName) {
   const deviationText = area.deviation == null
     ? '-'
     : `${positive ? '+' : ''}${formatWithUnit(area.deviation, area.unit)}`
+  const rows = [
+    {
+      label: '面积',
+      scan: formatWithUnit(area.scan, area.unit),
+      design: formatWithUnit(area.design, area.unit),
+    },
+    {
+      label: '偏差',
+      scan: deviationText,
+      merged: true,
+      tone: failed ? 'fail' : undefined,
+    },
+  ]
+
+  // 吊装平台面积尺寸额外展示接口返回的偏移统计，不在前端计算。
+  if (pageType === 'lifting') {
+    rows.push(
+      {
+        label: '偏移处',
+        scan: stats?.offsetCount ?? '-',
+        merged: true,
+      },
+      {
+        label: '偏移总面积',
+        scan: formatWithUnit(stats?.offsetArea, stats?.areaUnit ?? area.unit),
+        merged: true,
+      },
+    )
+  }
+
   return {
     title: '面积尺寸',
     sample: sampleName || '-',
     failed,
-    rows: [
-      {
-        label: '面积',
-        scan: formatWithUnit(area.scan, area.unit),
-        design: formatWithUnit(area.design, area.unit),
-      },
-      {
-        label: '偏差',
-        scan: deviationText,
-        merged: true,
-        tone: failed ? 'fail' : undefined,
-      },
-    ],
+    rows,
   }
 }
 
