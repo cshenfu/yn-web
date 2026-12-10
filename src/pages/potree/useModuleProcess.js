@@ -40,7 +40,6 @@ const SURVEY_PANEL_INDICATORS = new Set([
   'road_width',
   'road_thickness',
   'longitudinal_elevation',
-  'enclosure_length',
 ])
 /**
  * 需要在下拉框中隐藏的实体名称配置。

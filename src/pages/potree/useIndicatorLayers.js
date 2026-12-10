@@ -70,6 +70,7 @@ const SUMMARY_CODE_MAP = {
   oil_pool_volume: 'oil_pool_volume',
   retaining_wall: 'retaining_wall',
   wall_length: 'wall_length',
+  enclosure_length: 'enclosure_length',
   wall_material_qty: 'wall_material_qty',
 }
 
@@ -1119,7 +1120,10 @@ export function useIndicatorLayers(options) {
     if (!val) return
     const road = getRoadData()
     indicatorLegend.value = buildIndicatorLegend(val, resolveLegendData(val))
-    if (val === 'enclosure_length') loadCenterLines(road.enclosure_length?.geojson)
+    if (val === 'enclosure_length') {
+      loadCenterLines(road.enclosure_length?.geojson)
+      showSummaryCard('enclosure_length')
+    }
     else if (val === 'road_width') loadWidthLines(road.width?.geojson)
     else if (val === 'road_thickness' || val === 'thickness') {
       loadThicknessSpheres(road.thickness?.geojson)
