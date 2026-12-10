@@ -286,6 +286,7 @@ const SURVEY_INDICATORS = new Set([
   'road_width',
   'road_thickness',
   'longitudinal_elevation',
+  'enclosure_length',
 ])
 
 /**
@@ -377,6 +378,14 @@ const META_MAP = {
     summaryUnit: 'm',
     pointUnit: 'mm',
     deviationUnit: 'mm',
+  },
+  enclosure_length: {
+    title: '围墙长度',
+    scanLabel: '长度',
+    scanField: 'surveypointLength',
+    summaryUnit: 'm',
+    pointUnit: 'm',
+    deviationUnit: 'm',
   },
 }
 
