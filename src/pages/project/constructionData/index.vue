@@ -13,19 +13,6 @@
       <div class="panel-body">
         <h2 class="page-title">施工数据</h2>
 
-        <!-- 步骤色块 -->
-        <div class="step-tabs">
-          <div
-            v-for="tab in tabList"
-            :key="tab.key"
-            class="step-tab"
-            :class="{ active: activeTab === tab.key }"
-            @click="switchTab(tab.key)"
-          >
-            {{ tab.label }}
-          </div>
-        </div>
-
         <!-- 说明 -->
         <div class="tip-text">
           说明：将数据存放至对应的文件目录中。扫描工序及文件格式说明，详见
@@ -140,7 +127,7 @@ const projectId   = route.query.projectId
 const projectName = route.query.projectName || '项目'
 
 const isCollapsed = ref(false)
-const activeTab   = ref('raw')
+const activeTab   = ref('progress')
 const toggleCollapse = () => {
   isCollapsed.value = !isCollapsed.value
   resizeMapViewSoon()
@@ -151,12 +138,6 @@ const fileDialogItem = ref(null)
 const fileDialogRef = ref(null)
 
 // ============ 配置驱动 ============
-const tabList = Object.freeze([
-  { key: 'raw',      label: '原始数据' },
-  { key: 'progress', label: '进度数据' },
-  { key: 'finished', label: '完工数据' }
-])
-
 const tabGroupsMap = Object.freeze({
   raw: [
     {
@@ -277,11 +258,6 @@ const loadCurrentTab = () => {
   currentGroups.value.forEach(group => {
     group.items.forEach(item => loadItem(item.key))
   })
-}
-
-const switchTab = (key) => {
-  if (activeTab.value === key) return
-  activeTab.value = key
 }
 
 watch(activeTab, loadCurrentTab, { immediate: true })
@@ -754,32 +730,6 @@ const handleViewRequirement = () => {
   font-weight: 600;
   color: #303133;
   text-align: center;
-}
-
-/* ============ 步骤色块 ============ */
-.step-tabs {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.step-tab {
-  flex: 1;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 500;
-  color: #4a4a4a;
-  background: #e9ecef;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.2s, color 0.2s;
-  user-select: none;
-}
-.step-tab.active {
-  background: #2776ff;
-  color: #ffffff;
 }
 
 /* ============ 说明 ============ */
