@@ -20,8 +20,8 @@
 
     <div
       class="head-left"
-      :class="{ 'is-link': mode !== 'custom' }"
-      @click="mode !== 'custom' && goHome()"
+      :class="{ 'is-link': true }"
+      @click="goHome()"
     >
       <button
         type="button"
