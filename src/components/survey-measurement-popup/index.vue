@@ -290,7 +290,7 @@ const SURVEY_INDICATORS = new Set([
 
 /**
  * 道路及升压站道路中基层 / 面层工序不展示土石方设计值。
- * 风机基础工序（包括基础回填）正常展示设计值。
+ * 风机基础的基础回填土石方工序不展示设计值。
  */
 const HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES = new Set([5, 6])
 
@@ -304,6 +304,7 @@ const props = defineProps({
   placement: { type: String, default: 'anchor' },
   sampleName: { type: String, default: '' },
   processCode: { type: [Number, String], default: null },
+  processName: { type: String, default: '' },
   pageType: { type: String, default: '' },
   hiddenRebarGroups: { type: Array, default: () => [] },
   selectedRebarSpec: { type: Object, default: null },
@@ -669,9 +670,15 @@ function buildEarthworkSummary(stats, sampleName, processCode) {
   const sign = deviation >= 0 ? '+' : ''
   const volUnit = stats?.volumeUnit ?? stats?.unit ?? 'm³'
 
-  // 仅道路及升压站道路的基层 / 面层隐藏设计值；风机基础（含基础回填）正常展示。
-  const hideDesign = ['road', 'booster'].includes(props.pageType)
-    && HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
+  // 道路及升压站道路的基层 / 面层隐藏设计值。
+  // 风机基础仅“基础回填”工序隐藏土方开挖、土方回填两项设计值。
+  const hideDesign = (
+    ['road', 'booster'].includes(props.pageType)
+      && HIDE_ROAD_EARTHWORK_DESIGN_PROCESS_CODES.has(Number(processCode))
+  ) || (
+    props.pageType === 'foundation'
+      && String(props.processName || '').includes('基础回填')
+  )
   const designCutText = hideDesign ? '-' : formatWithUnit(designCut, volUnit)
   const designFillText = hideDesign ? '-' : formatWithUnit(designFill, volUnit)
 
