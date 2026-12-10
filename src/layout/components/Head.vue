@@ -18,11 +18,7 @@
       </div>
     </div>
 
-    <div
-      class="head-left"
-      :class="{ 'is-link': true }"
-      @click="goHome()"
-    >
+    <div class="head-left">
       <button
         type="button"
         class="nav-toggle"
@@ -35,6 +31,12 @@
         class="brand-logo"
         src="@/assets/img/head/nav-828/logo.png"
         alt="华电云南发电有限公司"
+        role="button"
+        tabindex="0"
+        aria-label="返回首页"
+        @click.stop="goHome()"
+        @keydown.enter.stop.prevent="goHome()"
+        @keydown.space.stop.prevent="goHome()"
       >
       <span class="brand-short">华电云南</span>
       <span class="system-name">{{ title }}</span>
@@ -319,9 +321,6 @@ const handleLogout = async () => {
   flex-shrink: 0;
 }
 
-.head-left.is-link {
-  cursor: pointer;
-}
 
 .brand-logo {
   width: clamp(140px, 9.9vw, 190px);
@@ -329,6 +328,7 @@ const handleLogout = async () => {
   display: block;
   object-fit: contain;
   flex-shrink: 0;
+  cursor: pointer;
 }
 
 .system-name {
