@@ -31,7 +31,7 @@ const SUMMARY_TITLES = [
   '升压站对比分析',
 ]
 
-const activeTab = ref('progress')
+const activeTab = ref('summary')
 const summaryIndex = ref(0)
 const summaryOpen = ref(false)
 let summaryTouchX = 0
@@ -43,7 +43,7 @@ const workloadPosition = ref({ left: 0, top: 0 })
 const timelineHovered = ref(false)
 const overviewLoading = ref(false)
 /** 施工进度汇总表，默认收起，由图层面板标题栏按钮打开 */
-const progressSummaryOpen = ref(true)
+const progressSummaryOpen = ref(false)
 const layerPanelRef = ref(null)
 
 const { cesiumMapRef, focusProject, focusRoadLine, focusFanPoint } = useSharedCesiumMap()
@@ -182,6 +182,22 @@ onMounted(() => {
           </svg>
           <span>返回</span>
         </button>
+      </div>
+      <div class="main-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'summary'"
+          :class="['tab-btn', activeTab === 'summary' ? 'tab-btn--active' : '']"
+          @click="activeTab = 'summary'"
+        >数据概要</button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'progress'"
+          :class="['tab-btn', activeTab === 'progress' ? 'tab-btn--active' : '']"
+          @click="activeTab = 'progress'"
+        >施工进度</button>
       </div>
       <div class="top-bar-right"></div>
     </div>
@@ -392,6 +408,56 @@ onMounted(() => {
   background: rgba(38, 111, 255, 0.55);
   border-color: rgba(255, 255, 255, 0.8);
 }
+
+.main-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: var(--top-bar-height);
+  padding: 3px;
+  border-radius: 18px;
+  background: linear-gradient(
+    180deg,
+    rgba(225, 239, 255, 0.85) 0%,
+    rgba(159, 202, 253, 0.92) 100%
+  );
+  border: 1px solid rgba(70, 140, 230, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(118, 184, 253, 0.4),
+    0 8px 20px rgba(18, 70, 150, 0.14);
+  backdrop-filter: blur(2.5px);
+  pointer-events: auto;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 104px;
+  height: 28px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: #3A4553;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.tab-btn:hover { color: #1A56C4; }
+
+.tab-btn--active {
+  background: linear-gradient(180deg, #5aa4ff 0%, #2f78f2 100%);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(150, 205, 252, 0.55);
+}
+
+.tab-btn--active:hover { color: #fff; }
 
 .hud-loading {
   position: fixed;
@@ -762,5 +828,10 @@ onMounted(() => {
 .is-mobile .progress-close {
   top: 8px;
   right: 8px;
+}
+
+.is-mobile .tab-btn {
+  min-width: 88px;
+  padding: 0 10px;
 }
 </style>
