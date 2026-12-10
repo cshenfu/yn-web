@@ -286,7 +286,6 @@ const SURVEY_INDICATORS = new Set([
   'road_width',
   'road_thickness',
   'longitudinal_elevation',
-  'enclosure_length',
 ])
 
 /**
@@ -462,6 +461,13 @@ const summaryModel = computed(() => {
   if (isSurveyPoint.value) return null
   if (props.indicator === 'earthwork') {
     return buildEarthworkSummary(props.stats, props.sampleName, props.processCode)
+  }
+  if (props.indicator === 'enclosure_length') {
+    return buildLengthSummary(
+      props.stats,
+      '',
+      `${props.sampleName || ''}围墙长度`,
+    )
   }
   if (props.indicator === 'platform_area') {
     return buildPlatformAreaSummary(props.stats, props.sampleName, props.pageType)
