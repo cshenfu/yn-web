@@ -11,6 +11,10 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# 镜像内执行 vite build，这些文件必须在上下文里，接口地址才会打进前端包
+!.env.development
+!.env.test
+!.env.production
 build-context
 build.bat
 .gitlab-ci.yml
