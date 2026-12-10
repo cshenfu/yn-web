@@ -19,7 +19,7 @@ export function setReqConfig(config) {
 const envUrl = getEnvUrl();
 
 /**
- * 业务接口。开发、测试走 yn.test.wh-ge.com，生产走 yn.prod.wh-ge.com。
+ * 业务接口地址由当前 Vite mode 对应的 .env 文件提供。
  */
 export const publicService = new ServiceModule(envUrl.publicServiceUrl);
 
