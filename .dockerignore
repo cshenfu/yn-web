@@ -11,7 +11,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
-# 镜像内执行 vite build，这些文件必须在上下文里，接口地址才会打进前端包
+# 未设置 API_BASE_URL 时，Vite 用这些文件作为接口地址的默认值
 !.env.development
 !.env.test
 !.env.production
