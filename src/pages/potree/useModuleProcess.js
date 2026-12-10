@@ -787,7 +787,8 @@ export function useModuleProcess(options) {
    * @returns {Promise<object>} 接口响应
    */
   const fetchBoosterProcessData = (processCode) => {
-    // 升压站内所有建筑物（包括站内道路 S07）统一走升压站成果接口。
+    // 升压站内所有建筑物（包括站内道路 S07）统一走升压站成果接口；
+    // 站内道路暂不请求上一工序数据，previousProcessFlag 传 false。
     const rawProjectId = route.query.projectId
     const projectId = Number(rawProjectId)
     const rawCode = Number(processCode)
@@ -795,7 +796,7 @@ export function useModuleProcess(options) {
       projectId: Number.isFinite(projectId) ? projectId : rawProjectId,
       buildCode: SUBSTATION_BUILD_CODE_MAP[selectedEntity.value],
       processCode: Number.isFinite(rawCode) ? rawCode : processCode,
-      previousProcessFlag: true,
+      previousProcessFlag: isBoosterStationRoad.value ? false : true,
     })
   }
 
