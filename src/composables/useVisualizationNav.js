@@ -67,12 +67,12 @@ export function useVisualizationNav() {
   }
 
   /**
-   * 点击品牌区回到项目管理。
+   * 点击品牌区回到项目总览。
    *
    * @returns {void}
    */
   function handleGoHome() {
-    router.push('/projectManage')
+    router.push('/projectOverview')
   }
 
   return {
