@@ -55,12 +55,32 @@ export const INDICATOR_CODE_TO_OPTION = {
  * @param {object|null|undefined} responseData - 接口或 mock 响应
  * @returns {Array} 二维/一维分组
  */
+/**
+ * 多组成果优先选择 is_show_data / isshowdata 为 2 的数据组。
+ * 只有一组时不判断；未找到标记为 2 的组时保留原始数据，兼容旧接口。
+ *
+ * @param {Array} list - callBackDTOList
+ * @returns {Array} 选中的数据组；无匹配时返回原始列表
+ */
+export function selectDisplayDataGroup(list) {
+  if (!Array.isArray(list) || list.length <= 1 || !list.every(Array.isArray)) {
+    return list
+  }
+
+  const selected = list.find((group) => group.some((item) => {
+    const flag = item?.is_show_data ?? item?.isshowdata ?? item?.isShowData
+    return Number(flag) === 2
+  }))
+
+  return selected ?? list
+}
+
 function extractCallbackGroups(responseData) {
   const candidates = [responseData, responseData?.data, responseData?.data?.data]
   for (const source of candidates) {
     const list = source?.data?.processCurrentData?.callBackDTOList
       ?? source?.processCurrentData?.callBackDTOList
-    if (Array.isArray(list)) return list
+    if (Array.isArray(list)) return selectDisplayDataGroup(list)
     const fd = source?.data?.fd_param ?? source?.fd_param
     if (Array.isArray(fd) && fd.length) return [fd]
   }
