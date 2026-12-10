@@ -686,7 +686,9 @@ const uploadToRustfs = (creds, file, onProgress) => {
 
 // ============ 其他 ============
 const goProjectManage       = () => router.push('/projectManage')
-const handleViewRequirement = () => window.open('/yn/docs/scan-requirement.pdf', '_blank')
+const handleViewRequirement = () => {
+  window.open('/modelTemplate/项目施工扫描据处理规范.pdf', '_blank', 'noopener,noreferrer')
+}
 </script>
 
 <style scoped>
