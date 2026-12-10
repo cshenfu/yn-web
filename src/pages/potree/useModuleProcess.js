@@ -28,6 +28,7 @@ import {
   listPotreeMetadataUrls,
   parseApiData,
   selectCloudUrls,
+  selectDisplayDataGroup,
 } from './processData.js'
 import {
   computeFeatureCenter,
@@ -51,7 +52,7 @@ const HIDDEN_ENTITY_CONFIG = {
   booster: [],           // 升压站：暂无隐藏
 }
 
-// 风机基础土石方接口的点云、土石方和基坑尺寸统一取第 0 组。
+// 风机基础土石方接口的点云、土石方和基坑尺寸统一取当前展示数据组。
 const EARTHWORK_GROUP_INDEX = 0
 const EARTHWORK_POINT_CLOUD_CODES = new Set(['potree'])
 const EARTHWORK_RENDER_CODES = new Set(['earthwork_volume', 'struct_dim'])
@@ -329,13 +330,17 @@ const pickItemsByCode = (items, codes) =>
  * @returns {object} 归一化后的响应
  */
 const normalizeEarthworkResponse = (res) => {
-  const list = res?.data?.processCurrentData?.callBackDTOList
-  if (!isEarthworkMultiGroup(list)) return res
+  const rawList = res?.data?.processCurrentData?.callBackDTOList
+  if (!isEarthworkMultiGroup(rawList)) return res
 
-  const firstGroup = pickGroup(list, EARTHWORK_GROUP_INDEX)
+  // 多组时优先取 is_show_data=2 的整组；只有一组或没有标记时沿用原有兜底规则。
+  const selected = selectDisplayDataGroup(rawList)
+  const targetGroup = selected.length && selected.every((item) => !Array.isArray(item))
+    ? selected
+    : pickGroup(rawList, EARTHWORK_GROUP_INDEX)
   const merged = [
-    ...pickItemsByCode(firstGroup, EARTHWORK_POINT_CLOUD_CODES),
-    ...pickItemsByCode(firstGroup, EARTHWORK_RENDER_CODES),
+    ...pickItemsByCode(targetGroup, EARTHWORK_POINT_CLOUD_CODES),
+    ...pickItemsByCode(targetGroup, EARTHWORK_RENDER_CODES),
   ]
 
   return {
