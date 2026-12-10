@@ -241,6 +241,11 @@ onBeforeUnmount(() => {
   transition: none;
 }
 
+/* 数据总览页面不显示地图右上角的恢复全景（小房子）按钮 */
+.layout-main.is-data-overview .layout-map :deep(.map-home-btn) {
+  display: none;
+}
+
 .layout-overlay {
   position: relative;
   z-index: 2;
