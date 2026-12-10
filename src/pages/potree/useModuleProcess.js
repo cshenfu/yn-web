@@ -61,21 +61,6 @@ const EARTHWORK_RENDER_CODES = new Set(['earthwork_volume', 'struct_dim'])
  * 升压站建筑物名称 → 后端 buildCode。
  * 编码格式为大写 S + 两位数字，例如危废间对应 S05。
  */
-// 升压站站内道路沿用道路施工工序编码选项，但成果数据统一请求升压站接口。
-const SUBSTATION_ROAD_PROCESS_OPTIONS = [
-  { label: '原始地貌', value: 0 },
-  { label: '土石方', value: 1 },
-  { label: '垫层', value: 2 },
-  { label: '基层', value: 3 },
-  { label: '钢筋', value: 4 },
-  { label: '面层', value: 5 },
-  { label: '换填', value: 6 },
-  { label: '挡墙', value: 7 },
-  { label: '边沟', value: 8 },
-  { label: '涵洞', value: 9 },
-  { label: '路面恢复', value: 10 },
-]
-
 const SUBSTATION_BUILD_CODE_MAP = {
   '整站场地平整': 'S01',
   '综合楼': 'S02',
@@ -364,6 +349,7 @@ export function useModuleProcess(options) {
   const beforeCloudActive = ref(false)
   const afterCloudActive = ref(false)
   const existTaskData = ref(null)
+  const substationRoadTaskData = ref(null)
   const filterBarHold = ref(null)
   const foundationData = ref(null)
   const currentGroupedData = ref(null)
@@ -464,8 +450,18 @@ export function useModuleProcess(options) {
   const processOptions = computed(() => {
     if (!selectedEntity.value) return []
 
-    // 升压站站内道路固定展示道路工程的全部 11 道工序，不依赖任务列表或设计数据。
-    if (isBoosterStationRoad.value) return SUBSTATION_ROAD_PROCESS_OPTIONS
+    // 升压站站内道路工序以专用接口返回的 substationList 为准。
+    if (isBoosterStationRoad.value) {
+      const list = Array.isArray(substationRoadTaskData.value?.substationList)
+        ? substationRoadTaskData.value.substationList
+        : []
+      const roadTask = list.find((item) =>
+        String(item?.targetName ?? '').trim() === '站内道路',
+      )
+      return (Array.isArray(roadTask?.processList) ? roadTask.processList : [])
+        .filter((item) => item?.code != null && item?.name)
+        .map((item) => ({ label: item.name, value: item.code }))
+    }
 
     const options = buildTaskProcessOptions(
       existTaskData.value,
@@ -1149,12 +1145,38 @@ export function useModuleProcess(options) {
   }
 
   /**
+   * 站内道路工序单独从升压站专用接口获取，不再使用固定工序枚举。
+   *
+   * @returns {Promise<void>}
+   */
+  const loadSubstationRoadTaskData = async () => {
+    try {
+      const projectId = route.query.projectId
+      if (!projectId) throw new Error('缺少 projectId')
+      const res = await api.getExistSubstationRoadTaskData(projectId)
+      if (res?.code !== 200) {
+        throw new Error(res?.msg || '获取站内道路施工任务失败')
+      }
+      substationRoadTaskData.value = res.data ?? null
+    } catch (err) {
+      console.error('[loadSubstationRoadTaskData]', err)
+      substationRoadTaskData.value = null
+      ElMessage.error('获取站内道路工序失败')
+    }
+  }
+
+  /**
    * 进入模块时拉取名称 / 工序列表。
    *
    * @returns {Promise<void>}
    */
   const loadModuleMeta = async () => {
     await loadExistTaskData()
+    if (currentPageType.value === 'booster') {
+      await loadSubstationRoadTaskData()
+    } else {
+      substationRoadTaskData.value = null
+    }
     if (currentPageType.value === 'road') {
       // 读取道路工序枚举，作为存在对应设计数据时补充工序的编码来源。
       try {
