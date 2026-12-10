@@ -64,6 +64,7 @@
       :placement="measurePopup.placement"
       :sample-name="measurePopup.sampleName"
       :process-code="selectedProcess"
+      :process-name="selectedProcessName"
       :page-type="currentPageType"
       :hidden-rebar-groups="hiddenRebarGroups"
       :selected-rebar-spec="selectedRebarSpec"
@@ -274,6 +275,13 @@ const processApi = useModuleProcess({
   viewerApi,
   layersApi,
   popupApi,
+})
+
+const selectedProcessName = computed(() => {
+  const option = processApi.processOptions.value.find(
+    (item) => String(item.value) === String(processApi.selectedProcess.value),
+  )
+  return option?.label || ''
 })
 
 dataGetters.getRoadData = processApi.getRoadData
