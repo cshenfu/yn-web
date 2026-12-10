@@ -61,6 +61,19 @@ export async function getSubstationData(data) {
     );
 }
 
+/**
+ * 获取升压站站内道路已有施工任务工序。
+ * projectId 按接口约定通过 query 传递，使用 POST 请求。
+ *
+ * @param {number|string} projectId - 项目 ID
+ * @returns {Promise<object>} data.substationList 中包含站内道路的工序列表
+ */
+export async function getExistSubstationRoadTaskData(projectId) {
+    return await publicService.post(
+        `/admin-api/det/show/substation/getExistSubstationRoadTaskData?projectId=${projectId}`,
+    );
+}
+
 
 
 // 获取数据总览
