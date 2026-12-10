@@ -90,6 +90,7 @@ const META = {
   road_width:             { name: '宽度' },
   road_thickness:         { name: '厚度' },
   longitudinal_elevation: { name: '纵断高程' },
+  enclosure_length: { name: '围墙长度' },
 }
 
 const PASS_STATUSES = ['合格', '通过']
