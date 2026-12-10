@@ -481,13 +481,9 @@ export function useModuleProcess(options) {
       return Number(designSummary?.count) > 0
     }
 
-    // 即使施工任务列表里有该工序，只要当前道路没有对应设计记录，也不显示。
-    const filteredOptions = options.filter((option) => {
-      const name = String(option?.label ?? '').trim()
-      return !ROAD_DESIGN_PROCESS_CONFIG.some((item) => item.name === name)
-        || hasRoadDesignData(name)
-    })
-    const labels = new Set(filteredOptions.map((item) => String(item.label ?? '').trim()))
+    // 原施工任务工序始终完整保留，不因当前道路是否存在设计数据而过滤或替换。
+    // 设计数据只负责补充原列表中缺失的挡墙 / 边沟 / 涵洞，且按名称去重。
+    const labels = new Set(options.map((item) => String(item?.label ?? '').trim()))
     const additions = []
 
     ROAD_DESIGN_PROCESS_CONFIG.forEach(({ name }) => {
@@ -502,12 +498,12 @@ export function useModuleProcess(options) {
         return
       }
 
-      // 该选项仅由道路设计数据补充，任务列表中原本没有真实施工工序成果。
+      // 仅当原施工任务列表没有该工序时，才追加设计数据工序。
       additions.push({ label: name, value: code, isDesignOnly: true })
       labels.add(name)
     })
 
-    return [...filteredOptions, ...additions]
+    return [...options, ...additions]
   })
 
   /**
