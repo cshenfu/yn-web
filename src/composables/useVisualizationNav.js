@@ -72,7 +72,7 @@ export function useVisualizationNav() {
    * @returns {void}
    */
   function handleGoHome() {
-    router.push('/yn/projectManage')
+    router.push('/projectManage')
   }
 
   return {
