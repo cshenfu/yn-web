@@ -129,7 +129,6 @@ import { Upload } from '@aws-sdk/lib-storage'
 import SideCollapseBtn from '@/components/side-collapse-btn/index.vue'
 import { useSharedCesiumMap } from '@/composables/useSharedCesiumMap'
 import FileManagerDialog from './components/FileManagerDialog.vue'
-import { getEnvUrl } from '@/api/config'
 import {getFileList,getKeyUrl,saveBigFile,parseFileTitle} from '@/api/modules/project'
 
 defineOptions({ name: 'constructionData' })
@@ -137,7 +136,6 @@ defineOptions({ name: 'constructionData' })
 const route = useRoute()
 const router = useRouter()
 const { resizeMapViewSoon } = useSharedCesiumMap()
-const rustfsUrl = getEnvUrl().rustfsUrl
 const projectId   = route.query.projectId
 const projectName = route.query.projectName || '项目'
 
