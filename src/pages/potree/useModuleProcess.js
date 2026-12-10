@@ -61,7 +61,7 @@ const EARTHWORK_RENDER_CODES = new Set(['earthwork_volume', 'struct_dim'])
  * 升压站建筑物名称 → 后端 buildCode。
  * 编码格式为大写 S + 两位数字，例如危废间对应 S05。
  */
-// 升压站站内道路复用道路工程的完整工序枚举，编码直接对应道路接口 processCode。
+// 升压站站内道路沿用道路施工工序编码选项，但成果数据统一请求升压站接口。
 const SUBSTATION_ROAD_PROCESS_OPTIONS = [
   { label: '原始地貌', value: 0 },
   { label: '土石方', value: 1 },
@@ -787,14 +787,7 @@ export function useModuleProcess(options) {
    * @returns {Promise<object>} 接口响应
    */
   const fetchBoosterProcessData = (processCode) => {
-    // 站内道路按道路工程接口请求，路段编号固定为 S07，其余参数保持一致。
-    if (isBoosterStationRoad.value) {
-      return fetchRoadProcessData(processCode, {
-        roadType: null,
-        roadSectionName: 'S07',
-      })
-    }
-
+    // 升压站内所有建筑物（包括站内道路 S07）统一走升压站成果接口。
     const rawProjectId = route.query.projectId
     const projectId = Number(rawProjectId)
     const rawCode = Number(processCode)
