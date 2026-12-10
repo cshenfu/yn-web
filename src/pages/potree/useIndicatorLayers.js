@@ -604,14 +604,20 @@ export function useIndicatorLayers(options) {
         earthworkZone.value = {
           visible: true,
           x: screenX,
-          y: screenY - 58,
+          y: screenY - 90,
           type: 'platform',
           color: properties.color ?? '#FF8800',
           label: properties.label ?? properties.name ?? '未命名范围',
           valueText: '',
         }
-        stopZoneTagTracking()
-        zoneTagCenter = null
+        // 与土石方填挖方气泡使用同一世界坐标锚点跟踪逻辑，
+        // 相机旋转、缩放或拖动点云时，弹窗始终跟随当前区域质心。
+        const center = computeFeatureCenter(feature)
+        if (center) startZoneTagTracking(center)
+        else {
+          stopZoneTagTracking()
+          zoneTagCenter = null
+        }
       },
       onFeatureMiss: () => closeEarthworkZone(),
     })
