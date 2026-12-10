@@ -95,18 +95,6 @@
               <div class="upload-hint">支持kml/kmz格式（需为面类型数据）</div>
             </el-form-item>
 
-            <!-- 建筑主体高度 -->
-            <el-form-item label="建筑主体高度">
-              <el-input
-                v-model="bldgForms[opt.value].height"
-                placeholder="请输入"
-                style="width: 200px"
-                @input="(v) => onNumericInput(bldgForms[opt.value], 'height', v)"
-              >
-                <template #append>m</template>
-              </el-input>
-            </el-form-item>
-
             <!-- 土石方量 -->
             <el-form-item label="土石方量" required>
               <OmniUploader
@@ -459,7 +447,6 @@ let   dwgDto   = null
 
 // ─── 建筑类表单（key = substationRelaType，除道路外）───────────
 const _createBldgForm = () => ({
-  height:     '',
   soilType:   '土质',
   wallModel:  null,
   earthModel: null,
@@ -782,8 +769,6 @@ const getSubstationInfo = async () => {
 
         const bf = bldgForms[tc]
 
-        if (item.buildingMainHeight != null)
-          bf.height = String(item.buildingMainHeight)
         if (item.earthworkCondition != null)
           bf.soilType = SOIL_CONDITION_REVERSE_MAP[item.earthworkCondition] || '土质'
 
@@ -902,7 +887,6 @@ const save = async () => {
       substationRelaType: tc,
       area: Number(parsed.area) || 0,
       volume: Number(parsed.volume) || 0,
-      buildingMainHeight: bf.height ? Number(bf.height) : undefined,
       buildingMainRange:  parsed.buildingMainRange || undefined,
       earthworkCondition: SOIL_CONDITION_MAP[bf.soilType],
       earthworkVolumeStr: parsed.earthworkVolumeStr?.length
