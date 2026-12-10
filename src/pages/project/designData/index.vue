@@ -24,6 +24,12 @@
           </button>
         </div>
 
+        <!-- 说明 -->
+        <div class="tip-text">
+          说明：设计数据目录及文件格式要求，详见
+          <span class="tip-link" @click="handleViewRequirement">设计数据要求</span>。
+        </div>
+
         <div class="tab-content">
           <RoadTab
             v-if="activeTab === 'road'"
@@ -141,6 +147,10 @@ const handleCancel = () => {
   router.push('/projectManage')
 }
 
+const handleViewRequirement = () => {
+  window.open('/modelTemplate/项目设计数据处理规范.pdf', '_blank', 'noopener,noreferrer')
+}
+
 const toggleCollapse = () => {
   isCollapsed.value = !isCollapsed.value
   resizeMapViewSoon()
@@ -250,6 +260,21 @@ const goProjectManage = () => {
   border-color: #409eff;
   color: #ffffff;
   font-weight: 500;
+}
+
+.tip-text {
+  margin: -6px 0 16px;
+  font-size: 13px;
+  color: #909399;
+  line-height: 1.6;
+}
+
+.tip-link {
+  color: #2776ff;
+  cursor: pointer;
+}
+.tip-link:hover {
+  text-decoration: underline;
 }
 
 .tab-content {
