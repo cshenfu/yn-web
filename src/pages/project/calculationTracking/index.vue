@@ -253,22 +253,23 @@ const tableEmptyText = computed(() => {
   return '暂无计算任务'
 })
 
-// 处理参与计算数据：升压站从 fileList[].fileName 获取，其他类型继续使用 fileNames
+// 优先使用 fileNames；没有有效文件名时，再从 fileList[].fileName 兜底
 const formatParticipatingFiles = (row) => {
-  if (activeTab.value === '4') {
-    const fileList = Array.isArray(row?.fileList) ? row.fileList : []
-    const names = fileList
-      .map((file) => file?.fileName)
-      .filter((name) => name != null && String(name).trim() !== '')
-    return names.length ? names.join(', ') : '-'
-  }
-
   const fileNames = row?.fileNames
-  if (!fileNames) return '-'
-  if (Array.isArray(fileNames)) {
-    return fileNames.length > 0 ? fileNames.join(', ') : '-'
-  }
-  return fileNames
+  const names = Array.isArray(fileNames)
+    ? fileNames.filter((name) => name != null && String(name).trim() !== '')
+    : fileNames != null && String(fileNames).trim() !== ''
+      ? [String(fileNames).trim()]
+      : []
+
+  if (names.length) return names.join(', ')
+
+  const fileList = Array.isArray(row?.fileList) ? row.fileList : []
+  const fallbackNames = fileList
+    .map((file) => file?.fileName)
+    .filter((name) => name != null && String(name).trim() !== '')
+
+  return fallbackNames.length ? fallbackNames.join(', ') : '-'
 }
 
 /**
