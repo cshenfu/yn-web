@@ -873,7 +873,25 @@ const removeProcess = (type, index) => {
 
 // ─── 模板下载 ───────────────────────────────────────────────
 const handleDownloadTemplate = (type) => {
-  ElMessage.info(`下载 ${type} 数据模板`)
+  const templates = {
+    elevation: '道路路面纵断高程值.xlsx',
+    retainingWall: '挡墙设计数据录入模板.xlsx',
+    ditch: '边沟设计数据录入模板.xlsx',
+    culvert: '涵洞设计数据录入模板.xlsx',
+    earthwork: '道路土石方量.xlsx'
+  }
+  const fileName = templates[type]
+  if (!fileName) {
+    ElMessage.warning('未找到对应的数据模板')
+    return
+  }
+
+  const link = document.createElement('a')
+  link.href = `${import.meta.env.BASE_URL}ynTemplate/${encodeURIComponent(fileName)}`
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 // ─── 脏标记 ─────────────────────────────────────────────────
