@@ -18,15 +18,15 @@ function fmt(value, digits = 2) {
 }
 
 /**
- * 把后端返回的米转换成千米后格式化。
+ * 格式化长度数值。接口返回值单位为 km，直接展示，不再换算。
  *
- * @param {number|null|undefined} meters - 长度，单位 m
+ * @param {number|null|undefined} value - 长度，单位 km
  * @param {number} digits - 小数位数
  * @returns {string} 千米数值文案
  */
-function fmtKm(meters, digits = 2) {
-  if (meters == null) return '-'
-  return (Number(meters) / 1000).toFixed(digits)
+function fmtKm(value, digits = 2) {
+  if (value == null) return '-'
+  return Number(value).toFixed(digits)
 }
 
 /**
