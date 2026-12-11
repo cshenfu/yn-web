@@ -99,10 +99,24 @@ function volumePair(excavation, fill) {
  * @param {object|null|undefined} earthwork - 土石方对比
  * @returns {string} 开挖偏差/回填偏差
  */
+function isZeroScanVolume(earthwork) {
+  const excavation = earthwork?.actualExcavation
+  const fill = earthwork?.actualFill
+  return excavation != null && fill != null
+    && Number(excavation) === 0
+    && Number(fill) === 0
+}
+
 function deviationPair(earthwork) {
+  if (isZeroScanVolume(earthwork)) return '-'
   const excavation = absDev(earthwork?.actualExcavation, earthwork?.designExcavation)
   const fill = absDev(earthwork?.actualFill, earthwork?.designFill)
   return `${excavation}/${fill}m³`
+}
+
+function earthworkDeviationRate(earthwork) {
+  if (isZeroScanVolume(earthwork)) return '-'
+  return fmtRate(earthwork?.excavationDeviationRate)
 }
 </script>
 
@@ -137,7 +151,7 @@ function deviationPair(earthwork) {
                 class="asp-val"
                 :style="{ color: devColor(buildingEw?.excavationDeviationRate) }"
               >
-                {{ fmtRate(buildingEw?.excavationDeviationRate) }}
+                {{ earthworkDeviationRate(buildingEw) }}
               </div>
               <div class="asp-lbl">偏差率</div>
             </div>
@@ -167,7 +181,7 @@ function deviationPair(earthwork) {
             </div>
             <div class="asp-col">
               <div class="asp-val" :style="{ color: devColor(roadEw?.excavationDeviationRate) }">
-                {{ fmtRate(roadEw?.excavationDeviationRate) }}
+                {{ earthworkDeviationRate(roadEw) }}
               </div>
               <div class="asp-lbl">偏差率</div>
             </div>
