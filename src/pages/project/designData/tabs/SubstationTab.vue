@@ -692,7 +692,22 @@ const handleUploadError = (err) => {
 }
 
 const handleDownloadTemplate = (type) => {
-  ElMessage.info(`下载 ${type} 数据模板`)
+  const templates = {
+    substationEarth: '道路土石方量.xlsx',
+    elevation: '道路路面纵断高程值.xlsx'
+  }
+  const fileName = templates[type]
+  if (!fileName) {
+    ElMessage.warning('未找到对应的数据模板')
+    return
+  }
+
+  const link = document.createElement('a')
+  link.href = `${import.meta.env.BASE_URL}ynTemplate/${encodeURIComponent(fileName)}`
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 /** 将上传 DTO 转为接口所需的 CommonFileDTO 格式 */
