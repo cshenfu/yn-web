@@ -361,7 +361,22 @@ const toggleFanProcess = (schemeIndex, proc) => {
 }
 
 const handleDownloadTemplate = (type) => {
-  ElMessage.info(`下载 ${type} 数据模板`)
+  const templates = {
+    fanBaseKey: '风机基础关键数据模板1.xlsx',
+    fanBaseEarth: '风机基础土石方量1.xlsx'
+  }
+  const fileName = templates[type]
+  if (!fileName) {
+    ElMessage.warning('未找到对应的数据模板')
+    return
+  }
+
+  const link = document.createElement('a')
+  link.href = `${import.meta.env.BASE_URL}ynTemplate/${encodeURIComponent(fileName)}`
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 // ─── 数据回显 ─────────────────────────────────────────────────
