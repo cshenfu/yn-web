@@ -100,11 +100,8 @@ function volumePair(excavation, fill) {
  * @returns {string} 开挖偏差/回填偏差
  */
 function isZeroScanVolume(earthwork) {
-  const excavation = earthwork?.actualExcavation
-  const fill = earthwork?.actualFill
-  return excavation != null && fill != null
-    && Number(excavation) === 0
-    && Number(fill) === 0
+  // 按面板实际展示结果判断，包含格式化取整后显示为 0/0m³ 的情况。
+  return volumePair(earthwork?.actualExcavation, earthwork?.actualFill) === '0/0m³'
 }
 
 function deviationPair(earthwork) {
